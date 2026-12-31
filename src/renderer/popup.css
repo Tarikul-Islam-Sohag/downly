@@ -1,0 +1,447 @@
+/* Downly Standalone Floating Download Progress Popup — Linear / Raycast Dark Aesthetic */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+}
+
+html,
+body {
+  background: transparent;
+  overflow: hidden;
+  font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 12.5px;
+  color: #f4f4f5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.popup-shell {
+  margin: 8px;
+  background: rgba(18, 18, 22, 0.96);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  border-radius: 14px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Custom Draggable Top Header */
+.popup-header {
+  -webkit-app-region: drag;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 12px 10px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.file-ext-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(99, 102, 241, 0.18);
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  color: #a5b4fc;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  flex-shrink: 0;
+}
+
+.file-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #fafafa;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.status-pill {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  letter-spacing: 0.2px;
+}
+
+.status-pill.downloading {
+  background: rgba(99, 102, 241, 0.18);
+  color: #a5b4fc;
+}
+
+.status-pill.paused {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+}
+
+.status-pill.completed {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+}
+
+.status-pill.error {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+}
+
+.header-controls {
+  -webkit-app-region: no-drag;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.win-btn {
+  background: transparent;
+  border: none;
+  color: #71717a;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 120ms, color 120ms;
+}
+
+.win-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4f4f5;
+}
+
+.win-btn.pinned {
+  background: rgba(99, 102, 241, 0.24);
+  color: #818cf8;
+}
+
+.win-btn.close-btn:hover {
+  background: rgba(239, 68, 68, 0.24);
+  color: #fca5a5;
+}
+
+/* Body Sections */
+.active-view,
+.completed-view {
+  padding: 13px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 2-Column Compact Metrics Grid */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 0.75fr;
+  gap: 9px 12px;
+}
+
+.metric-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.metric-label {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #71717a;
+  text-transform: uppercase;
+  letter-spacing: 0.45px;
+}
+
+.metric-value {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #e4e4e7;
+}
+
+.speed-accent {
+  background: linear-gradient(90deg, #818cf8, #22d3ee);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-weight: 700;
+  font-size: 13.5px;
+}
+
+/* Primary Gradient Progress Bar + 8-Chunk Visualizer */
+.progress-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.main-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.main-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6366f1 0%, #22d3ee 100%);
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.35);
+  transition: width 90ms linear;
+}
+
+.main-progress-fill.paused {
+  background: linear-gradient(90deg, #d97706, #fbbf24);
+  box-shadow: none;
+}
+
+.main-progress-fill.error {
+  background: #ef4444;
+  box-shadow: none;
+}
+
+.segments-8-row {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+}
+
+.seg8 {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.seg8-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6366f1, #22d3ee);
+  transition: width 120ms linear;
+}
+
+.seg8-fill.done {
+  background: #10b981;
+}
+
+/* Collapsible Panels */
+.collapsible-panel {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 9px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mini-panel-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: #a1a1aa;
+}
+
+#miniSparkline {
+  width: 100%;
+  height: 44px;
+  display: block;
+}
+
+.detail-url-row {
+  display: flex;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.detail-lbl {
+  color: #71717a;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.detail-val {
+  color: #a1a1aa;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: text;
+}
+
+.chunk-mini-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.chunk-chip {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 5px;
+  padding: 3px 6px;
+  font-size: 10px;
+  color: #a1a1aa;
+  display: flex;
+  justify-content: space-between;
+}
+
+/* Action Footer */
+.popup-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 4px;
+}
+
+.footer-left,
+.footer-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-primary-dark {
+  background: linear-gradient(135deg, #6366f1, #4f46e5);
+  color: #ffffff;
+  border: none;
+  border-radius: 7px;
+  padding: 6px 13px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 120ms, transform 100ms;
+}
+
+.btn-primary-dark:hover {
+  filter: brightness(1.12);
+}
+
+.btn-secondary-dark {
+  background: rgba(255, 255, 255, 0.07);
+  color: #e4e4e7;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 7px;
+  padding: 5.5px 11px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.btn-secondary-dark:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.btn-secondary-dark.confirm-danger {
+  background: rgba(239, 68, 68, 0.25);
+  border-color: rgba(239, 68, 68, 0.5);
+  color: #fca5a5;
+}
+
+.btn-subtle {
+  background: transparent;
+  color: #a1a1aa;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.btn-subtle:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.07);
+  color: #f4f4f5;
+}
+
+.btn-subtle.active-sub {
+  background: rgba(99, 102, 241, 0.18);
+  color: #a5b4fc;
+}
+
+.btn-subtle:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Completed Morph View */
+.completed-banner {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+  border-radius: 10px;
+  padding: 11px 12px;
+}
+
+.completed-check {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(16, 185, 129, 0.22);
+  color: #34d399;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.completed-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #ecfdf5;
+}
+
+.completed-sub {
+  font-size: 11.5px;
+  color: #a7f3d0;
+  margin-top: 2px;
+}
+
+.autoclose-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  color: #a1a1aa;
+  cursor: pointer;
+}
+
+.autoclose-row input {
+  accent-color: #6366f1;
+}

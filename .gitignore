@@ -1,0 +1,9 @@
+node_modules/
+dist-installer/
+*.exe
+*.zip
+*.blockmap
+*.log
+.DS_Store
+Thumbs.db
+scripts/apply-user-logo.py

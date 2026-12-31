@@ -1,0 +1,75 @@
+{
+  "name": "downly",
+  "version": "1.0.0",
+  "description": "Downly — High-Performance Multi-Connection Download Manager with Floating Progress Popups & Browser Integration",
+  "author": "Tarikul",
+  "license": "GPL-3.0",
+  "main": "src/main/main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test:engine": "node scripts/test-engine.cjs",
+    "build:exe": "electron-builder --win"
+  },
+  "build": {
+    "appId": "com.downly.desktop",
+    "productName": "Downly",
+    "directories": {
+      "output": "dist-installer",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "build/icon.png",
+      "build/icon.ico"
+    ],
+    "extraResources": [
+      {
+        "from": "browser-extension",
+        "to": "browser-extension"
+      }
+    ],
+    "protocols": [
+      {
+        "name": "Downly Protocol",
+        "schemes": [
+          "downly",
+          "novadm"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "shortcutName": "Downly",
+      "artifactName": "Downly-${version}-Setup.exe"
+    },
+    "portable": {
+      "artifactName": "Downly-${version}-Portable.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "35.7.5",
+    "electron-builder": "^26.0.12"
+  }
+}

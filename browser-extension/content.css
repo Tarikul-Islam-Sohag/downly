@@ -1,0 +1,223 @@
+/* Downly Floating Video Download Pill — Clean White Light Pill (Matches Screenshot) */
+#novadm-floating-video-pill {
+  position: fixed;
+  z-index: 2147483646;
+  display: none;
+  align-items: center;
+  gap: 2px;
+  background: #ffffff;
+  border: 1px solid #e2e1ed;
+  border-radius: 9999px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14), 0 1px 3px rgba(15, 23, 42, 0.08);
+  padding: 4px 8px 4px 5px;
+  font-family: "Plus Jakarta Sans", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  transition: box-shadow 150ms ease, transform 150ms ease;
+}
+
+#novadm-floating-video-pill:hover {
+  box-shadow: 0 6px 20px rgba(0, 55, 176, 0.18), 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+#novadm-floating-video-pill .novadm-dl-action {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px 2px 2px;
+  color: #1a1b23;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.1px;
+  cursor: pointer;
+  border-radius: 9999px;
+  white-space: nowrap;
+}
+
+#novadm-floating-video-pill .novadm-dl-action:hover {
+  color: #0037b0;
+}
+
+#novadm-floating-video-pill .novadm-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ffffff;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+#novadm-floating-video-pill .novadm-icon img {
+  width: 24px;
+  height: 24px;
+  object-fit: cover;
+  display: block;
+}
+
+#novadm-floating-video-pill .novadm-dl-close {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: #64748b;
+  font-size: 13px;
+  cursor: pointer;
+  margin-left: 2px;
+}
+
+#novadm-floating-video-pill .novadm-dl-close:hover {
+  color: #1a1b23;
+  background: #f3f2fe;
+}
+
+/* IDM / Downly Multi-Quality Video Dropdown Menu */
+#novadm-quality-dropdown {
+  position: fixed;
+  z-index: 2147483647;
+  display: none;
+  flex-direction: column;
+  background: #ffffff;
+  color: #1a1b23;
+  border: 1px solid #c4c5d7;
+  border-radius: 12px;
+  box-shadow: 0 16px 42px rgba(15, 23, 42, 0.24);
+  font-family: "Plus Jakarta Sans", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 13px;
+  overflow: hidden;
+  max-height: 430px;
+}
+
+#novadm-quality-dropdown .novadm-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  background: #faf8ff;
+  border-bottom: 1px solid #e2e1ed;
+  font-weight: 600;
+}
+
+#novadm-quality-dropdown .novadm-dl-all-btn {
+  all: unset;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1a1b23;
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+
+#novadm-quality-dropdown .novadm-dl-all-btn:hover {
+  background: #ededf9;
+  color: #0037b0;
+}
+
+#novadm-quality-dropdown .novadm-refresh-btn {
+  all: unset;
+  cursor: pointer;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: #434655;
+  font-size: 14px;
+}
+
+#novadm-quality-dropdown .novadm-refresh-btn:hover {
+  background: #ededf9;
+  color: #0037b0;
+}
+
+#novadm-quality-dropdown .novadm-format-list {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+#novadm-quality-dropdown .novadm-format-row {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  cursor: pointer;
+  color: #1a1b23;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+#novadm-quality-dropdown .novadm-format-row:hover {
+  background: #f3f2fe;
+  color: #0037b0;
+}
+
+#novadm-quality-dropdown .novadm-row-num {
+  min-width: 20px;
+  color: #434655;
+  font-weight: 600;
+}
+
+#novadm-quality-dropdown .novadm-row-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#novadm-quality-dropdown .novadm-row-qual {
+  color: #0037b0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#novadm-quality-dropdown .novadm-row-size {
+  min-width: 58px;
+  text-align: right;
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 11.5px;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+#novadm-quality-dropdown .novadm-menu-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 14px;
+  color: #434655;
+  font-size: 12.5px;
+}
+
+#novadm-quality-dropdown .novadm-spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid #e2e1ed;
+  border-top-color: #0037b0;
+  border-radius: 50%;
+  animation: novadm-spin 0.75s linear infinite;
+}
+
+@keyframes novadm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+#novadm-quality-dropdown .novadm-menu-note {
+  padding: 8px 12px;
+  font-size: 11.5px;
+  color: #b45309;
+  background: #fffbeb;
+  border-top: 1px solid #fde68a;
+}

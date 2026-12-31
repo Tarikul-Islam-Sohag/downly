@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Downly</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="ext-card">
+    <!-- Top Brand + Master Toggle -->
+    <header class="pop-header">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <img src="icons/icon48.png" width="32" height="32" alt="Downly" />
+        </span>
+        <div>
+          <div class="title">Downly</div>
+          <div class="subtitle">
+            <span class="conn-dot" id="connDot"></span>
+            <span id="connText">Checking...</span>
+          </div>
+        </div>
+      </div>
+
+      <label class="master-switch" title="Enable / Pause Downly Capture">
+        <input type="checkbox" id="chkMaster" checked />
+        <span class="slider"></span>
+      </label>
+    </header>
+
+    <div class="pop-body">
+      <section class="offline-box hidden" id="offlineBox">
+        <p>Downly Desktop App is offline.</p>
+        <button type="button" id="btnLaunchDesktop" class="btn-primary full">Launch Downly</button>
+      </section>
+
+      <!-- Divided Toggles Card -->
+      <section class="toggles-card">
+        <label class="toggle-row">
+          <span>Auto-Catch Browser Downloads</span>
+          <input type="checkbox" class="circle-check" id="chkCapture" checked />
+        </label>
+        <div class="row-divider"></div>
+        <label class="toggle-row">
+          <span>Floating Video Download Button</span>
+          <input type="checkbox" class="circle-check" id="chkVideoBtn" checked />
+        </label>
+      </section>
+
+      <!-- Soft Lavender Action Buttons -->
+      <section class="quick-actions">
+        <button type="button" id="btnGrabVideoPage" class="btn-soft">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="3"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor"/></svg>
+          <span>Download Current Page Video</span>
+        </button>
+        <button type="button" id="btnGrabAllLinks" class="btn-soft">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          <span>Grab All Links on Current Tab</span>
+        </button>
+      </section>
+
+      <!-- Manual URL Input + Send Button -->
+      <section class="manual-box">
+        <input type="url" id="manualUrlInput" placeholder="Paste URL to send to Downly..." />
+        <button type="button" id="btnSendManual" class="btn-primary">Send</button>
+      </section>
+
+      <!-- Detected Media Streams Card -->
+      <section class="streams-box">
+        <div class="streams-head">
+          <span>DETECTED MEDIA</span>
+          <span class="streams-count" id="streamsCount">0</span>
+        </div>
+        <div id="streamsList" class="streams-list">
+          <div class="empty-msg">No media streams detected on this tab.</div>
+        </div>
+      </section>
+
+      <footer class="pop-footer">
+        Tip: Hold <code>Alt + Click</code> link to bypass
+      </footer>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

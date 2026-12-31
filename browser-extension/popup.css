@@ -1,0 +1,366 @@
+/* Downly Browser Extension Popup — Crisp White Light UI */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  width: 356px;
+  font-family: "Plus Jakarta Sans", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 13px;
+  background: #ffffff;
+  color: #1a1b23;
+  -webkit-font-smoothing: antialiased;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.ext-card {
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+}
+
+.pop-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 15px;
+  border-bottom: 1px solid #e2e1ed;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #e2e1ed;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.brand-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.title {
+  font-weight: 700;
+  font-size: 14.5px;
+  color: #1a1b23;
+  line-height: 1.2;
+}
+
+.subtitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 11.5px;
+  color: #434655;
+}
+
+.conn-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+
+.conn-dot.online {
+  background: #15803d;
+}
+
+/* Master Pill Switch */
+.master-switch {
+  position: relative;
+  display: inline-block;
+  width: 40px;
+  height: 22px;
+  cursor: pointer;
+}
+
+.master-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.master-switch .slider {
+  position: absolute;
+  inset: 0;
+  background: #c4c5d7;
+  border-radius: 999px;
+  transition: background 160ms ease;
+}
+
+.master-switch .slider::before {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  left: 3px;
+  top: 3px;
+  background: #ffffff;
+  border-radius: 50%;
+  transition: transform 160ms ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.master-switch input:checked + .slider {
+  background: #0037b0;
+}
+
+.master-switch input:checked + .slider::before {
+  transform: translateX(18px);
+}
+
+.pop-body {
+  padding: 13px 15px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.offline-box {
+  background: #ffdad6;
+  border: 1px solid #f5b7b1;
+  color: #93000a;
+  border-radius: 9px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Divided Toggles Card */
+.toggles-card {
+  background: #ffffff;
+  border: 1px solid #c4c5d7;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #1a1b23;
+  cursor: pointer;
+}
+
+.toggle-row:hover {
+  background: #faf8ff;
+}
+
+.row-divider {
+  height: 1px;
+  background: #e2e1ed;
+}
+
+/* Circular Cobalt Checkmark Checkbox */
+.circle-check {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid #c4c5d7;
+  background: #ffffff;
+  cursor: pointer;
+  position: relative;
+  flex-shrink: 0;
+  transition: background 140ms, border-color 140ms;
+}
+
+.circle-check:checked {
+  background: #0037b0;
+  border-color: #0037b0;
+}
+
+.circle-check:checked::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 2px;
+  width: 5px;
+  height: 9px;
+  border: solid #ffffff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* Soft Lavender Buttons */
+.quick-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.btn-soft {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  background: #f3f2fe;
+  border: 1px solid transparent;
+  color: #1a1b23;
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-family: inherit;
+  font-weight: 500;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 140ms, border-color 140ms;
+}
+
+.btn-soft svg {
+  color: #0037b0;
+  flex-shrink: 0;
+}
+
+.btn-soft:hover {
+  background: #ededf9;
+  border-color: #c4c5d7;
+}
+
+/* Manual URL Input + Send */
+.manual-box {
+  display: flex;
+  gap: 7px;
+}
+
+.manual-box input {
+  flex: 1;
+  background: #ffffff;
+  border: 1px solid #c4c5d7;
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: #1a1b23;
+  font-family: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.manual-box input:focus {
+  border-color: #0037b0;
+  box-shadow: 0 0 0 2px rgba(0, 55, 176, 0.12);
+}
+
+.manual-box input::placeholder {
+  color: #747686;
+}
+
+.btn-primary {
+  background: #0037b0;
+  border: none;
+  color: #ffffff;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.btn-primary:hover {
+  background: #1d4ed8;
+}
+
+.btn-primary.full {
+  width: 100%;
+  padding: 7px;
+}
+
+/* Detected Media Card */
+.streams-box {
+  background: #faf8ff;
+  border: 1px solid #c4c5d7;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.streams-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  color: #434655;
+  margin-bottom: 5px;
+}
+
+.streams-count {
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-weight: 600;
+}
+
+.streams-list {
+  max-height: 115px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.stream-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: #ffffff;
+  border: 1px solid #e2e1ed;
+  padding: 5px 8px;
+  border-radius: 7px;
+}
+
+.stream-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: #1a1b23;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.empty-msg {
+  color: #434655;
+  font-size: 12px;
+}
+
+.pop-footer {
+  text-align: center;
+  font-size: 11.5px;
+  color: #434655;
+  padding-top: 2px;
+}
+
+.pop-footer code {
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-weight: 600;
+  color: #1a1b23;
+}

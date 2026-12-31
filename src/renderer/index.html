@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="whitelight">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https: http:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self';" />
+  <title>Downly</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Application Bar (Clean & Minimal) -->
+    <header class="menubar">
+      <div class="menubar-left">
+        <div class="brand-badge">
+          <span class="brand-logo" aria-hidden="true">
+            <img src="logo.png" width="28" height="28" alt="Downly" />
+          </span>
+          <span class="brand-title">Downly</span>
+        </div>
+      </div>
+
+      <div class="menubar-right">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="search" id="searchInput" placeholder="Search downloads..." aria-label="Search downloads" />
+        </div>
+        <button type="button" class="ext-pill" id="extStatusBtn" title="Browser Extension Bridge Status">
+          <span class="status-dot" id="extStatusDot"></span>
+          <span id="extStatusLabel">Browser Ready</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Clean Minimal Action Toolbar -->
+    <section class="toolbar" role="toolbar" aria-label="Download actions">
+      <button type="button" class="tool-btn primary-solid" id="btnAddUrl" title="Add New Download URL (Ctrl+N)">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+        <span>Add URL</span>
+      </button>
+
+      <div class="tool-group">
+        <button type="button" class="tool-btn" id="btnResumeSelected" title="Resume Selected">
+          <svg class="icon-primary" viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          <span>Resume</span>
+        </button>
+        <button type="button" class="tool-btn" id="btnPauseSelected" title="Pause Selected">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+          <span>Pause</span>
+        </button>
+        <button type="button" class="tool-btn" id="btnPauseAll" title="Stop All Active Downloads">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+          <span>Stop All</span>
+        </button>
+      </div>
+
+      <div class="tool-group">
+        <button type="button" class="tool-btn danger-hover" id="btnDeleteSelected" title="Remove Selected Downloads (Del)">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+          <span>Delete</span>
+        </button>
+        <button type="button" class="tool-btn" id="btnClearCompleted" title="Clear Completed From List">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="18 6 7 17 2 12"/><polyline points="22 10 13.5 18.5 11.5 16.5"/></svg>
+          <span>Clear Done</span>
+        </button>
+      </div>
+
+      <div class="tool-group tool-group-right">
+        <button type="button" class="tool-btn" id="btnExtension" title="Chrome / Edge Browser Extension">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          <span>Browser Ext</span>
+        </button>
+        <button type="button" class="tool-btn" id="btnSettings" title="Options &amp; Preferences">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Options</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Main Workspace: Left Sidebar + Right Full-Height Downloads Table -->
+    <main class="workspace">
+      <aside class="sidebar animate-sidebar">
+        <div class="sidebar-top">
+          <!-- Categories -->
+          <div class="sidebar-group">
+            <div class="sidebar-heading">CATEGORIES</div>
+            <ul class="tree-list" id="categoryTree">
+              <li class="tree-item active" data-filter="all">
+                <span class="tree-icon">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                </span>
+                <span class="tree-label">All Downloads</span>
+                <span class="tree-count" data-count="all">0</span>
+              </li>
+              <li class="tree-item" data-filter="status:unfinished">
+                <span class="tree-icon">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h12"/><path d="M6 22h12"/><path d="M8 2v4l4 4-4 4v8"/><path d="M16 2v4l-4 4 4 4v8"/></svg>
+                </span>
+                <span class="tree-label">Unfinished</span>
+                <span class="tree-count" data-count="unfinished">0</span>
+              </li>
+              <li class="tree-item" data-filter="status:completed">
+                <span class="tree-icon icon-success">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><polyline points="9 12 11 14 15 10"/></svg>
+                </span>
+                <span class="tree-label">Finished</span>
+                <span class="tree-count" data-count="completed">0</span>
+              </li>
+            </ul>
+
+            <ul class="tree-sublist">
+              <li class="tree-item sub" data-filter="cat:compressed">
+                <span class="tree-icon">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/></svg>
+                </span>
+                <span class="tree-label">Compressed</span>
+                <span class="tree-count" data-count="compressed">0</span>
+              </li>
+              <li class="tree-item sub" data-filter="cat:documents">
+                <span class="tree-icon">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+                </span>
+                <span class="tree-label">Documents</span>
+                <span class="tree-count" data-count="documents">0</span>
+              </li>
+              <li class="tree-item sub" data-filter="cat:music">
+                <span class="tree-icon">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                </span>
+                <span class="tree-label">Music</span>
+                <span class="tree-count" data-count="music">0</span>
+              </li>
+              <li class="tree-item sub" data-filter="cat:programs">
+                <span class="tree-icon">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+                </span>
+                <span class="tree-label">Programs</span>
+                <span class="tree-count" data-count="programs">0</span>
+              </li>
+              <li class="tree-item sub" data-filter="cat:video">
+                <span class="tree-icon icon-primary">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="9" x2="22" y2="9"/><line x1="7" y1="4" x2="10" y2="9"/><line x1="14" y1="4" x2="17" y2="9"/></svg>
+                </span>
+                <span class="tree-label">Video</span>
+                <span class="tree-count" data-count="video">0</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Windows Task Manager-Style 60-Second Live Speed Widget -->
+        <div class="speed-monitor-card">
+          <div class="speed-card-header">
+            <div class="speed-card-title-wrap">
+              <span class="speed-dot"></span>
+              <span class="speed-card-title">LIVE SPEED</span>
+            </div>
+            <span class="speed-card-value" id="globalSpeedValue">0 B/s</span>
+          </div>
+
+          <div class="sparkline-frame">
+            <canvas id="speedSparkline" width="204" height="68"></canvas>
+          </div>
+          <div class="sparkline-axis">
+            <span>60 seconds</span>
+            <span>0</span>
+          </div>
+
+          <div class="speed-card-meta">
+            <span id="activeTasksCount">0 active</span>
+            <span id="activeConnsCount">0 sockets</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Full-Height Downloads Table Area -->
+      <section class="content-area">
+        <div class="table-container" id="tableDropZone">
+          <table class="dl-table">
+            <thead>
+              <tr>
+                <th class="col-check"><input type="checkbox" id="selectAllCheckbox" aria-label="Select all downloads" /></th>
+                <th class="col-name">File Name</th>
+                <th class="col-size">Size</th>
+                <th class="col-status">Progress &amp; Status</th>
+                <th class="col-speed">Speed</th>
+                <th class="col-eta">Time Left</th>
+                <th class="col-added">Added</th>
+              </tr>
+            </thead>
+            <tbody id="downloadTableBody"></tbody>
+          </table>
+
+          <div class="empty-state hidden" id="emptyState">
+            <div class="empty-icon">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            </div>
+            <h3>No Downloads Here Yet</h3>
+            <p>Click <strong>Add URL</strong>, paste any link (<kbd>Ctrl+N</kbd>), or catch downloads automatically using the <strong>NovaDM Browser Extension</strong>.</p>
+            <div class="empty-actions">
+              <button type="button" class="btn-primary" id="emptyBtnAdd">+ Add Download URL</button>
+              <button type="button" class="btn-secondary" id="emptyBtnExt">Install Browser Extension</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Status Bar (Clean) -->
+    <footer class="statusbar">
+      <div class="statusbar-left">
+        <span id="statusSummaryText">0 downloads</span>
+      </div>
+      <div class="statusbar-right">
+        <span id="statusThemeName" class="status-theme-pill">Theme: White Light</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Right-Click Row Context Menu -->
+  <div class="context-menu hidden" id="rowContextMenu">
+    <button type="button" data-ctx="open-file">Open File</button>
+    <button type="button" data-ctx="open-folder">Open File Location</button>
+    <button type="button" data-ctx="progress-window">Show Progress &amp; Segments...</button>
+    <hr />
+    <button type="button" data-ctx="resume">Resume Download</button>
+    <button type="button" data-ctx="pause">Pause Download</button>
+    <button type="button" data-ctx="checksum">Verify SHA-256 / MD5 Checksum</button>
+    <button type="button" data-ctx="copy-url">Copy Download URL</button>
+    <hr />
+    <button type="button" data-ctx="remove-list">Remove from List</button>
+    <button type="button" data-ctx="delete-disk" class="danger-text">Delete from List &amp; Disk</button>
+  </div>
+
+  <!-- MODAL 1: Add / Catch Download File Info Dialog -->
+  <div class="modal-backdrop hidden" id="modalAddDownload">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h3 id="addModalTitle">Download File Info</h3>
+        <button type="button" class="modal-close" data-close-modal="modalAddDownload">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label>Download URL</label>
+          <div class="input-with-btn">
+            <input type="url" id="addUrlInput" placeholder="https://example.com/archive.zip" spellcheck="false" />
+            <button type="button" class="btn-secondary" id="btnProbeUrl">Probe Info</button>
+          </div>
+        </div>
+
+        <div class="probe-banner" id="probeSummaryBanner">
+          <div class="probe-file-icon" id="probeFileBadge">FILE</div>
+          <div class="probe-meta">
+            <div class="probe-meta-title" id="probeStatusText">Paste a URL to inspect real size &amp; multi-connection support</div>
+            <div class="probe-meta-sub" id="probeSubText">Supports HTTP/HTTPS parallel byte-ranges &amp; authenticated browser sessions</div>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label>Save File Name</label>
+            <input type="text" id="addFilenameInput" placeholder="Auto-detected filename" />
+          </div>
+          <div class="form-row">
+            <label>Category</label>
+            <select id="addCategorySelect">
+              <option value="general">General</option>
+              <option value="compressed">Compressed</option>
+              <option value="documents">Documents</option>
+              <option value="music">Music</option>
+              <option value="programs">Programs</option>
+              <option value="video">Video</option>
+              <option value="torrents">Torrents</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>Save To Folder</label>
+          <div class="input-with-btn">
+            <input type="text" id="addSaveDirInput" placeholder="Default category folder" />
+            <button type="button" class="btn-secondary" id="btnBrowseAddDir">Browse...</button>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label>Parallel Connections (Acceleration)</label>
+            <select id="addConnectionsSelect">
+              <option value="1">1 Connection (Single Stream)</option>
+              <option value="2">2 Connections</option>
+              <option value="4">4 Connections</option>
+              <option value="8" selected>8 Connections (Recommended)</option>
+              <option value="16">16 Connections (High Speed)</option>
+              <option value="32">32 Connections (Max Turbo)</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>Referer / Session Header (Optional)</label>
+            <input type="text" id="addRefererInput" placeholder="Auto-filled by Browser Extension" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-ghost" data-close-modal="modalAddDownload">Cancel</button>
+        <button type="button" class="btn-secondary" id="btnDownloadLater">Download Later (Queue)</button>
+        <button type="button" class="btn-primary" id="btnStartDownloadNow">Start Download</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Live Individual Download Progress & Segments Window (Double-click row) -->
+  <div class="modal-backdrop hidden" id="modalProgressWindow">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="progModalFilename">Downloading...</h3>
+        <button type="button" class="modal-close" data-close-modal="modalProgressWindow">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="prog-stats-grid">
+          <div class="prog-stat-box">
+            <span class="lbl">Status</span>
+            <strong id="progStatStatus">Downloading</strong>
+          </div>
+          <div class="prog-stat-box">
+            <span class="lbl">Downloaded / Total</span>
+            <strong id="progStatSize">0 B / 0 B</strong>
+          </div>
+          <div class="prog-stat-box">
+            <span class="lbl">Transfer Rate</span>
+            <strong id="progStatSpeed">0 B/s</strong>
+          </div>
+          <div class="prog-stat-box">
+            <span class="lbl">Time Left</span>
+            <strong id="progStatEta">--</strong>
+          </div>
+          <div class="prog-stat-box">
+            <span class="lbl">Resume Capability</span>
+            <strong id="progStatResume">Yes (Byte-Range)</strong>
+          </div>
+        </div>
+
+        <div class="prog-big-bar-wrap">
+          <div class="prog-big-bar-fill" id="progBigBarFill" style="width: 0%"></div>
+          <span class="prog-big-bar-label" id="progBigBarLabel">0.0%</span>
+        </div>
+
+        <div class="blockmap-legend-row">
+          <span class="blockmap-title">Live Multi-Connection Segment Map (64 Chunks)</span>
+          <div class="blockmap-legend">
+            <span><i class="lg-box empty"></i> Pending</span>
+            <span><i class="lg-box active"></i> Active</span>
+            <span><i class="lg-box done"></i> Done</span>
+          </div>
+        </div>
+        <div class="blockmap-grid" id="progModalBlockMap"></div>
+        <div class="segments-bars-grid" id="progModalSegments"></div>
+
+        <div class="checksum-bar">
+          <button type="button" class="btn-secondary btn-sm" id="btnVerifyChecksum">Verify SHA-256 &amp; MD5</button>
+          <span class="checksum-output" id="inspChecksumOutput">Click to verify file hash after completion.</span>
+        </div>
+        <pre class="log-console" id="progModalLogs"></pre>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" id="progBtnShowFolder">Open Folder</button>
+        <button type="button" class="btn-secondary" id="progBtnOpenFile">Open File</button>
+        <button type="button" class="btn-primary" id="progBtnPauseResume">Pause</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Video & Stream Grabber -->
+  <div class="modal-backdrop hidden" id="modalVideoGrabber">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3>Video Downloader &amp; Browser Stream Sniffer</h3>
+        <button type="button" class="modal-close" data-close-modal="modalVideoGrabber">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="ytdlp-status-bar">
+          <div>
+            <strong>yt-dlp Media Engine:</strong>
+            <span id="ytdlpStatusBadge">Checking...</span>
+          </div>
+          <button type="button" class="btn-secondary btn-sm" id="btnInstallYtDlp">Install / Update yt-dlp.exe</button>
+        </div>
+
+        <div class="form-row">
+          <label>YouTube / Social Video Page URL</label>
+          <div class="input-with-btn">
+            <input type="url" id="videoUrlInput" placeholder="https://www.youtube.com/watch?v=..." />
+            <button type="button" class="btn-secondary" id="btnFetchVideoInfo">Fetch Formats</button>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label>Video Title / Output Filename</label>
+            <input type="text" id="videoTitleInput" placeholder="video.mp4" />
+          </div>
+          <div class="form-row">
+            <label>Quality / Format</label>
+            <select id="videoFormatSelect">
+              <option value="best">Best Quality MP4 (Auto)</option>
+              <option value="1080p">1080p Full HD (MP4)</option>
+              <option value="720p">720p HD (MP4)</option>
+              <option value="480p">480p Standard (MP4)</option>
+              <option value="audio">Audio Only (M4A / Best Audio)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="detected-streams-section">
+          <div class="section-subhead">
+            <strong>Detected Media Streams from Browser Extension</strong>
+            <span class="muted-sm">Play any video in Chrome/Edge with NovaDM Extension enabled to sniff direct streams</span>
+          </div>
+          <div class="stream-list" id="detectedMediaList"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-ghost" data-close-modal="modalVideoGrabber">Close</button>
+        <button type="button" class="btn-primary" id="btnStartVideoDownload">Download Video</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Batch Link Grabber & Wildcard Generator -->
+  <div class="modal-backdrop hidden" id="modalBatchGrabber">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3>Batch Downloader &amp; Webpage Link Grabber</h3>
+        <button type="button" class="modal-close" data-close-modal="modalBatchGrabber">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label>Scrape All Downloadable Links from Webpage URL</label>
+            <div class="input-with-btn">
+              <input type="url" id="grabPageUrlInput" placeholder="https://example.com/releases" />
+              <button type="button" class="btn-secondary" id="btnScanWebpage">Scan Page</button>
+            </div>
+          </div>
+          <div class="form-row">
+            <label>Or Expand Wildcard Sequence (e.g. <code>[01-20]</code> or <code>[a-f]</code>)</label>
+            <div class="input-with-btn">
+              <input type="text" id="wildcardInput" placeholder="https://site.com/part_[01-10].zip" />
+              <button type="button" class="btn-secondary" id="btnExpandWildcard">Generate</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="filter-pills-bar" id="batchFilterBar">
+          <button type="button" class="pill active" data-bfilter="all">All</button>
+          <button type="button" class="pill" data-bfilter="compressed">Archives</button>
+          <button type="button" class="pill" data-bfilter="video">Videos</button>
+          <button type="button" class="pill" data-bfilter="music">Audio</button>
+          <button type="button" class="pill" data-bfilter="documents">Documents</button>
+          <button type="button" class="pill" data-bfilter="programs">Programs</button>
+          <span class="batch-count-label" id="batchSelectionSummary">0 links selected</span>
+        </div>
+
+        <div class="batch-results-box" id="batchLinksContainer"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-ghost" data-close-modal="modalBatchGrabber">Cancel</button>
+        <button type="button" class="btn-secondary" id="btnBatchQueueLater">Add Selected to Scheduled Queue</button>
+        <button type="button" class="btn-primary" id="btnBatchDownloadNow">Download Selected Now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: Scheduler & Queue Manager -->
+  <div class="modal-backdrop hidden" id="modalScheduler">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h3>Scheduler &amp; Queue Manager</h3>
+        <button type="button" class="modal-close" data-close-modal="modalScheduler">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="checkbox-row">
+          <input type="checkbox" id="schedEnabledCheck" />
+          <span>Enable Automatic Daily Start / Stop Schedule</span>
+        </label>
+
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label>Start Queue At (24h)</label>
+            <input type="time" id="schedStartTime" value="01:00" />
+          </div>
+          <div class="form-row">
+            <label>Pause Queue At (24h)</label>
+            <input type="time" id="schedStopTime" value="07:00" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>Max Simultaneous Downloads in Scheduled Queue</label>
+          <input type="number" id="schedMaxConcurrent" min="1" max="16" value="2" />
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="schedExitCheck" />
+          <span>Exit Nova Download Manager automatically when queue finishes</span>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" id="btnStopQueueNow">Stop Queue</button>
+        <button type="button" class="btn-secondary" id="btnStartQueueNow">Start Queue Now</button>
+        <button type="button" class="btn-primary" id="btnSaveScheduler">Save Schedule</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 6: Browser Extension Setup & Live Bridge -->
+  <div class="modal-backdrop hidden" id="modalExtension">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h3>Chrome / Edge / Brave Browser Extension</h3>
+        <button type="button" class="modal-close" data-close-modal="modalExtension">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="ext-bridge-card">
+          <div>
+            <strong id="extModalConnTitle">Local Bridge Listening on 127.0.0.1:45789</strong>
+            <div class="muted-sm" id="extModalConnSub">Automatically intercepts browser downloads, cookies, session headers &amp; video streams.</div>
+          </div>
+          <span class="badge-pill" id="extModalBadge">Active</span>
+        </div>
+
+        <div class="ext-steps">
+          <div class="ext-step">
+            <span class="step-num">1</span>
+            <div>
+              <strong>Open or Export the Bundled Extension Folder</strong>
+              <p>Click <em>Open Extension Folder</em> (or export a copy to Desktop) below.</p>
+              <div class="inline-btns">
+                <button type="button" class="btn-primary btn-sm" id="btnOpenExtFolder">Open Extension Folder</button>
+                <button type="button" class="btn-secondary btn-sm" id="btnExportExtFolder">Export Folder to Desktop...</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="ext-step">
+            <span class="step-num">2</span>
+            <div>
+              <strong>Open Extensions Page in Chrome / Edge / Brave</strong>
+              <p>Turn ON <strong>Developer mode</strong> (top-right toggle).</p>
+              <div class="inline-btns">
+                <button type="button" class="btn-secondary btn-sm" data-copy-url="chrome://extensions">Copy chrome://extensions</button>
+                <button type="button" class="btn-secondary btn-sm" data-copy-url="edge://extensions">Copy edge://extensions</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="ext-step">
+            <span class="step-num">3</span>
+            <div>
+              <strong>Click "Load unpacked"</strong>
+              <p>Select the <code>browser-extension</code> folder (<code id="extFolderPathCode">...</code>). The extension badge will turn green <strong>ON</strong>!</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-primary" data-close-modal="modalExtension">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 7: Options & Preferences -->
+  <div class="modal-backdrop hidden" id="modalSettings">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h3>Options &amp; Preferences</h3>
+        <button type="button" class="modal-close" data-close-modal="modalSettings">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label>Default Download Directory</label>
+          <div class="input-with-btn">
+            <input type="text" id="optDownloadDir" />
+            <button type="button" class="btn-secondary" id="btnOptBrowseDir">Browse...</button>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label>Default Parallel Connections</label>
+            <select id="optDefaultConns">
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="4">4</option>
+              <option value="8">8</option>
+              <option value="16">16</option>
+              <option value="32">32</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>Max Simultaneous Downloads</label>
+            <input type="number" id="optMaxConcurrent" min="1" max="20" value="3" />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label>Global Speed Limit (KB/s)</label>
+            <input type="number" id="optSpeedLimitKBps" min="32" max="1048576" value="2048" />
+          </div>
+          <div class="form-row">
+            <label>UI Theme</label>
+            <select id="optThemeSelect">
+              <option value="whitelight">White Light (Default)</option>
+              <option value="midnight">Midnight Dark</option>
+              <option value="classic">Classic IDM / Aero</option>
+              <option value="adwaita">Adwaita Dark</option>
+              <option value="breeze">Breeze Nord</option>
+              <option value="emerald">Emerald Matrix</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>Auto-Intercepted File Extensions (comma separated)</label>
+          <input type="text" id="optExtensionsInput" />
+        </div>
+
+        <div class="checkbox-grid">
+          <div class="form-row">
+            <label>Floating Progress Popup Mode</label>
+            <select id="optPopupMode">
+              <option value="separate">Separate stacked popup per download</option>
+              <option value="grouped">Single grouped popup window</option>
+            </select>
+          </div>
+          <label class="checkbox-row"><input type="checkbox" id="optAutoClosePopup" /><span>Auto-close floating popup 3 seconds after download completes</span></label>
+          <label class="checkbox-row"><input type="checkbox" id="optCategoryFolders" /><span>Organize into category folders (Video, Programs, Compressed...)</span></label>
+          <label class="checkbox-row"><input type="checkbox" id="optAutoCatch" /><span>Automatically catch downloads from Browser Extension</span></label>
+          <label class="checkbox-row"><input type="checkbox" id="optShowCatchDialog" /><span>Show "Download File Info" confirmation dialog on catch</span></label>
+          <label class="checkbox-row"><input type="checkbox" id="optSpeedLimitEnabled" /><span>Enable Global Speed Limiter</span></label>
+          <label class="checkbox-row"><input type="checkbox" id="optClipboardMonitor" /><span>Monitor Windows Clipboard for download URLs</span></label>
+          <label class="checkbox-row"><input type="checkbox" id="optMinimizeTray" /><span>Keep running in System Tray when window is closed</span></label>
+          <label class="checkbox-row"><input type="checkbox" id="optLaunchStartup" /><span>Launch Nova Download Manager at Windows startup</span></label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-ghost" data-close-modal="modalSettings">Cancel</button>
+        <button type="button" class="btn-primary" id="btnSaveSettings">Save Preferences</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
