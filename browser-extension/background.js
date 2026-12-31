@@ -225,7 +225,7 @@ chrome.downloads.onDeterminingFilename.addListener((downloadItem, suggest) => {
   suggest();
 });
 
-// Sniff playable video & audio streams per tab
+// Sniff playable full video & audio streams per tab (prioritize master HLS/DASH playlists, skip 5-10s chunks/previews)
 chrome.webRequest.onHeadersReceived.addListener(
   (details) => {
     if (details.tabId < 0 || details.method !== 'GET') return;
@@ -239,34 +239,58 @@ chrome.webRequest.onHeadersReceived.addListener(
       else if (name === 'content-length') contentLength = parseInt(h.value || '0', 10) || 0;
     }
 
-    const urlClean = details.url.split('?')[0].toLowerCase();
-    const isMediaMime =
-      contentType.startsWith('video/') ||
-      contentType.startsWith('audio/') ||
+    const urlLower = details.url.toLowerCase();
+    const urlClean = urlLower.split('?')[0].split('#')[0];
+
+    // Never grab individual 5-10s HLS/DASH segments or hover preview clips!
+    if (/\.(ts|m4s|m4v|cmfv|cmfa|aac|vtt|jpg|jpeg|png|webp)$/i.test(urlClean)) return;
+    if (/(seg[-_]?\d+|chunk[-_]?\d+|frag[-_]?\d+|videopreview|\/preview\/|_preview\.|\/thumbs?\/)/i.test(urlLower)) {
+      return;
+    }
+
+    const isManifest =
+      urlClean.endsWith('.m3u8') ||
+      urlClean.endsWith('.mpd') ||
       contentType.includes('mpegurl') ||
       contentType.includes('dash+xml');
-    const isMediaExt = /\.(mp4|webm|mkv|m3u8|flv|mov|mp3|m4a|aac)$/i.test(urlClean);
+    const isDirectVideo =
+      contentType.startsWith('video/') ||
+      /\.(mp4|webm|mkv|flv|mov)$/i.test(urlClean);
+    const isDirectAudio =
+      contentType.startsWith('audio/') ||
+      /\.(mp3|m4a|flac|ogg)$/i.test(urlClean);
 
-    if (!isMediaMime && !isMediaExt) return;
-    // Skip tiny segment chunks (< 300 KB) unless HLS manifest
-    if (!urlClean.endsWith('.m3u8') && contentLength > 0 && contentLength < 300 * 1024) return;
+    if (!isManifest && !isDirectVideo && !isDirectAudio) return;
+
+    // Skip short preview clips (< 2 MB) for direct video files
+    if (!isManifest && isDirectVideo && contentLength > 0 && contentLength < 2 * 1024 * 1024) return;
+    if (!isManifest && isDirectAudio && contentLength > 0 && contentLength < 300 * 1024) return;
 
     chrome.tabs.get(details.tabId, async (tab) => {
       if (chrome.runtime.lastError || !tab) return;
       const list = tabMediaMap.get(details.tabId) || [];
       if (list.some((x) => x.url === details.url)) return;
 
-      const rawName = urlClean.split('/').pop() || 'video-stream.mp4';
+      const rawName = urlClean.split('/').pop() || (isManifest ? 'video.mp4' : 'media-stream.mp4');
+      const isMasterHint = isManifest && /(master|index|hls|playlist|manifest)/i.test(urlClean);
       const entry = {
         url: details.url,
-        filename: rawName.includes('.') ? rawName : `${rawName}.mp4`,
+        filename: rawName.endsWith('.m3u8') || rawName.endsWith('.mpd')
+          ? `${(tab.title || 'video').replace(/[<>:"/\\|?*]/g, '_').slice(0, 80)}.mp4`
+          : rawName.includes('.')
+          ? rawName
+          : `${rawName}.mp4`,
         size: contentLength,
-        contentType: contentType.split(';')[0] || 'video/mp4',
+        contentType: contentType.split(';')[0] || (isManifest ? 'application/vnd.apple.mpegurl' : 'video/mp4'),
         tabTitle: tab.title || 'Media Stream',
-        pageUrl: tab.url || ''
+        pageUrl: tab.url || '',
+        isManifest,
+        priority: isMasterHint ? 3 : isManifest ? 2 : 1
       };
-      list.unshift(entry);
-      if (list.length > 15) list.pop();
+      list.push(entry);
+      // Sort highest priority manifests & largest videos first
+      list.sort((a, b) => (b.priority || 0) - (a.priority || 0) || (b.size || 0) - (a.size || 0));
+      if (list.length > 15) list.length = 15;
       tabMediaMap.set(details.tabId, list);
 
       if (bridgeOnline) {
@@ -423,17 +447,87 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'PROBE_VIDEO_FORMATS') {
     (async () => {
       try {
-        const res = await fetch(`${BRIDGE_BASE}/probe-video`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-NovaDM-Client': 'NovaDM-Extension/1.0'
-          },
-          body: JSON.stringify({ url: msg.url })
-        });
-        if (!res.ok) throw new Error(`Bridge HTTP ${res.status}`);
-        const json = await res.json();
-        sendResponse(json);
+        const tabId = sender.tab ? sender.tab.id : -1;
+        const pageUrl = msg.url;
+        const cookies = await getCookieHeader(pageUrl);
+
+        async function callProbe(targetUrl) {
+          const res = await fetch(`${BRIDGE_BASE}/probe-video`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-NovaDM-Client': 'NovaDM-Extension/1.0'
+            },
+            body: JSON.stringify({
+              url: targetUrl,
+              pageUrl,
+              referer: pageUrl,
+              cookies,
+              userAgent: navigator.userAgent
+            })
+          });
+          if (!res.ok) return null;
+          return res.json();
+        }
+
+        // 1. Try yt-dlp directly on the page URL (supports 1,800+ video sites!)
+        let json = await callProbe(pageUrl);
+        if (json && json.ok && Array.isArray(json.formats) && json.formats.length > 0) {
+          sendResponse({ ...json, targetUrl: pageUrl });
+          return;
+        }
+
+        // 2. Fallback: if page wasn't recognized, check sniffed master HLS/DASH manifest or direct MP4 in this tab
+        const sniffed = tabId >= 0 ? tabMediaMap.get(tabId) || [] : [];
+        const masterManifest = sniffed.find((s) => s.isManifest);
+        if (masterManifest) {
+          const mJson = await callProbe(masterManifest.url);
+          if (mJson && mJson.ok && Array.isArray(mJson.formats) && mJson.formats.length > 0) {
+            sendResponse({
+              ...mJson,
+              title: (sender.tab && sender.tab.title) || mJson.title || 'Video',
+              targetUrl: masterManifest.url
+            });
+            return;
+          }
+          sendResponse({
+            ok: true,
+            title: (sender.tab && sender.tab.title) || 'Video',
+            targetUrl: masterManifest.url,
+            formats: [
+              {
+                id: 'best',
+                formatSpec: 'bv*+ba/b',
+                container: 'mp4',
+                ext: 'mp4',
+                filesize: 0,
+                qualityText: 'MP4 file, Full HLS Stream (Best Quality)',
+                label: 'Full HLS Stream (MP4)'
+              }
+            ]
+          });
+          return;
+        }
+
+        if (sniffed.length > 0) {
+          sendResponse({
+            ok: true,
+            title: (sender.tab && sender.tab.title) || 'Video',
+            targetUrl: sniffed[0].url,
+            formats: sniffed.slice(0, 8).map((s, idx) => ({
+              id: `stream-${idx}`,
+              directUrl: s.url,
+              container: 'mp4',
+              ext: 'mp4',
+              filesize: s.size || 0,
+              qualityText: `MP4 stream (${s.contentType})`,
+              label: s.filename
+            }))
+          });
+          return;
+        }
+
+        sendResponse(json || { ok: false, error: 'No video formats detected yet' });
       } catch (err) {
         sendResponse({ ok: false, error: err.message });
       }

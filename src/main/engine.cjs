@@ -165,8 +165,15 @@ function resolveUniqueFilePath(dir, filename) {
   };
 }
 
+function isHlsOrDashUrl(rawUrl) {
+  if (!rawUrl) return false;
+  const clean = rawUrl.split('?')[0].split('#')[0].toLowerCase();
+  return clean.endsWith('.m3u8') || clean.endsWith('.mpd');
+}
+
 function isVideoSiteUrl(rawUrl) {
   if (!rawUrl) return false;
+  if (isHlsOrDashUrl(rawUrl)) return true;
   try {
     const u = new URL(rawUrl);
     const host = u.hostname.toLowerCase();
@@ -196,7 +203,6 @@ function isVideoSiteUrl(rawUrl) {
       'soundcloud.com'
     ];
     if (videoHosts.some((vh) => host === vh || host.endsWith('.' + vh))) {
-      // Check it isn't a direct static file
       const ext = path.extname(u.pathname).toLowerCase();
       if (!['.zip', '.exe', '.pdf', '.png', '.jpg', '.mp4', '.webm'].includes(ext)) {
         return true;
@@ -1630,7 +1636,16 @@ class DownloadEngine extends EventEmitter {
     return targetPath;
   }
 
-  async probeVideoUrl(videoUrl) {
+  _appendYtDlpHeaderArgs(args, headers = {}) {
+    const ua = headers.userAgent || headers['User-Agent'] || DEFAULT_USER_AGENT;
+    args.push('--user-agent', ua);
+    const ref = headers.referer || headers.Referer || '';
+    if (ref) args.push('--referer', ref);
+    const cookie = headers.cookie || headers.Cookie || '';
+    if (cookie) args.push('--add-header', `Cookie:${cookie}`);
+  }
+
+  async probeVideoUrl(videoUrl, customHeaders = {}) {
     const cleanUrl = (videoUrl || '').trim();
     const cached = this.videoProbeCache.get(cleanUrl);
     if (cached && Date.now() - cached.ts < 10 * 60 * 1000) {
@@ -1647,9 +1662,10 @@ class DownloadEngine extends EventEmitter {
     }
 
     const result = await new Promise((resolve, reject) => {
-      const probeArgs = ['--dump-single-json', '--no-playlist', '--no-warnings'];
+      const probeArgs = ['--dump-single-json', '--no-playlist', '--no-warnings', '--force-ipv4', '--no-check-certificates'];
       const nodePath = this.getNodePath();
       if (nodePath) probeArgs.push('--js-runtimes', `node:${nodePath}`);
+      this._appendYtDlpHeaderArgs(probeArgs, customHeaders);
       probeArgs.push(cleanUrl);
       const proc = spawn(bin, probeArgs, {
         windowsHide: true
@@ -1888,6 +1904,7 @@ class DownloadEngine extends EventEmitter {
       if (ffmpegAvailable) {
         args.push('--ffmpeg-location', path.dirname(ffmpegPath));
       }
+      this._appendYtDlpHeaderArgs(args, item.headers || {});
 
       // Subtitle-only download mode
       if (item.isSubtitle) {

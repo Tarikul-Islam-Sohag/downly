@@ -160,7 +160,11 @@ class ExtensionBridgeServer extends EventEmitter {
         if (!body.url) {
           return this._sendJson(res, 400, { ok: false, error: 'Missing url' });
         }
-        const info = await this.engine.probeVideoUrl(body.url);
+        const info = await this.engine.probeVideoUrl(body.url, {
+          cookie: body.cookies || '',
+          referer: body.referer || body.pageUrl || body.url,
+          userAgent: body.userAgent || ''
+        });
         return this._sendJson(res, 200, { ok: true, ...info });
       }
 

@@ -79,7 +79,7 @@
 
   function prefetchFormatsIfNeeded(force = false) {
     const currentUrl = window.location.href;
-    if (!isVideoHostingPage()) return;
+    if (!currentUrl.startsWith('http://') && !currentUrl.startsWith('https://')) return;
     if (!force && cachedUrl === currentUrl && (cachedProbe || probeInFlight)) return;
 
     cachedUrl = currentUrl;
@@ -96,6 +96,7 @@
           ok: false,
           error: (res && res.error) || 'Open Downly desktop app to load all qualities',
           title: document.title.replace(/\s*-\s*YouTube$/i, '').trim(),
+          targetUrl: currentUrl,
           formats: []
         };
       }
@@ -118,6 +119,8 @@
       .slice(0, 120);
     const qualSuffix = fmt.height ? ` [${fmt.height}p${fmt.fps >= 48 ? '60' : ''}]` : '';
     const filename = `${safeTitle}${qualSuffix}.${fmt.ext || 'mp4'}`;
+    const chosenTargetUrl = fmt.directUrl || (cachedProbe && cachedProbe.targetUrl) || window.location.href;
+    const useYtDlp = !fmt.directUrl || /\.m3u8(\?|$)|\.mpd(\?|$)/i.test(chosenTargetUrl);
 
     const btnText = pillEl ? pillEl.querySelector('.novadm-text') : null;
     if (btnText) btnText.textContent = 'Opening...';
@@ -127,12 +130,12 @@
     chrome.runtime.sendMessage(
       {
         type: 'SEND_URL_TO_NOVADM',
-        url: window.location.href,
+        url: chosenTargetUrl,
         filename,
         fileSize: fmt.filesize || 0,
         qualityLabel: fmt.qualityText || fmt.label || '',
         pageUrl: window.location.href,
-        isVideoSite: true,
+        isVideoSite: useYtDlp,
         videoFormat: fmt.id || 'best',
         videoFormatSpec: fmt.formatSpec || '',
         mergeContainer: fmt.container || 'mp4',
@@ -305,51 +308,13 @@
       e.stopPropagation();
       e.preventDefault();
 
-      if (isVideoHostingPage()) {
-        if (menuOpen) {
-          closeDropdown();
-        } else {
-          prefetchFormatsIfNeeded(false);
-          openDropdownBelowPill();
-        }
-        return;
+      // Open universal multi-quality dropdown on ALL video websites (YouTube + 1,800+ yt-dlp sites + HLS/DASH streams!)
+      if (menuOpen) {
+        closeDropdown();
+      } else {
+        prefetchFormatsIfNeeded(false);
+        openDropdownBelowPill();
       }
-
-      // Direct HTML5 <video> element on ANY website (opens IDM-style confirm popup!)
-      const btnText = pillEl.querySelector('.novadm-text');
-      const directSrc =
-        activeVideoEl &&
-        (activeVideoEl.currentSrc || activeVideoEl.src) &&
-        !(activeVideoEl.currentSrc || activeVideoEl.src).startsWith('blob:')
-          ? activeVideoEl.currentSrc || activeVideoEl.src
-          : '';
-
-      chrome.runtime.sendMessage({ type: 'GET_TAB_STREAM_FOR_VIDEO' }, (resp) => {
-        const sniffed = resp && resp.stream ? resp.stream.url : '';
-        const chosenUrl = directSrc || sniffed || window.location.href;
-        const isPageVideo = !directSrc && !sniffed;
-
-        btnText.textContent = 'Opening...';
-        chrome.runtime.sendMessage(
-          {
-            type: 'SEND_URL_TO_NOVADM',
-            url: chosenUrl,
-            filename: (resp && resp.stream && resp.stream.filename) || `${truncateTitle(document.title, 60)}.mp4`,
-            fileSize: (resp && resp.stream && resp.stream.size) || 0,
-            pageUrl: window.location.href,
-            isVideoSite: isPageVideo,
-            requireConfirm: true
-          },
-          (res) => {
-            btnText.textContent = res && res.ok ? 'Download' : 'Open Downly!';
-            if (!res || !res.ok) {
-              setTimeout(() => {
-                btnText.textContent = 'Download';
-              }, 2200);
-            }
-          }
-        );
-      });
     });
 
     return pillEl;
