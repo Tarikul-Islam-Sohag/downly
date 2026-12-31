@@ -1,16 +1,18 @@
-/* Downly Floating Video Download Pill — Compact Frosted Glass UI */
+/* Downly Floating Video Download Pill — Compact Frosted Glass UI (#0061FF Logo Accent) */
 #novadm-floating-video-pill {
   position: fixed !important;
   z-index: 2147483646 !important;
   display: none;
   align-items: center !important;
   gap: 2px !important;
-  background: rgba(255, 255, 255, 0.72) !important;
-  backdrop-filter: blur(14px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(14px) saturate(180%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.58) !important;
+  background: rgba(255, 255, 255, 0.56) !important;
+  backdrop-filter: blur(18px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(200%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.65) !important;
   border-radius: 9999px !important;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.06) inset !important;
+  box-shadow:
+    0 6px 20px rgba(0, 48, 128, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85) !important;
   padding: 3px 7px 3px 4px !important;
   margin: 0 !important;
   height: auto !important;
@@ -24,8 +26,8 @@
 }
 
 #novadm-floating-video-pill:hover {
-  background: rgba(255, 255, 255, 0.88) !important;
-  box-shadow: 0 6px 20px rgba(0, 55, 176, 0.18), 0 1px 4px rgba(15, 23, 42, 0.08) !important;
+  background: rgba(255, 255, 255, 0.82) !important;
+  box-shadow: 0 8px 24px rgba(0, 97, 255, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
 }
 
 #novadm-floating-video-pill .novadm-dl-action {
@@ -34,7 +36,7 @@
   align-items: center !important;
   gap: 6px !important;
   padding: 0 2px 0 0 !important;
-  color: #1a1b23 !important;
+  color: #141a24 !important;
   font-family: "Plus Jakarta Sans", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif !important;
   font-size: 12px !important;
   font-weight: 600 !important;
@@ -46,7 +48,7 @@
 }
 
 #novadm-floating-video-pill .novadm-dl-action:hover {
-  color: #0037b0 !important;
+  color: #0061ff !important;
 }
 
 #novadm-floating-video-pill .novadm-icon {
@@ -56,7 +58,7 @@
   width: 20px !important;
   height: 20px !important;
   border-radius: 50% !important;
-  background: #0037b0 !important;
+  background: #0061ff !important;
   color: #ffffff !important;
   flex-shrink: 0 !important;
 }
@@ -86,17 +88,19 @@
   background: rgba(15, 23, 42, 0.08) !important;
 }
 
-/* IDM / Downly Multi-Quality Video Dropdown Menu */
+/* IDM / Downly Multi-Quality Video Dropdown Menu (Frosted Glass + #0061FF) */
 #novadm-quality-dropdown {
   position: fixed !important;
   z-index: 2147483647 !important;
   display: none;
   flex-direction: column !important;
-  background: #ffffff !important;
-  color: #1a1b23 !important;
-  border: 1px solid #c4c5d7 !important;
-  border-radius: 12px !important;
-  box-shadow: 0 16px 42px rgba(15, 23, 42, 0.24) !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  backdrop-filter: blur(22px) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(185%) !important;
+  color: #141a24 !important;
+  border: 1px solid rgba(255, 255, 255, 0.72) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 18px 44px rgba(0, 48, 128, 0.22), 0 0 0 1px rgba(0, 97, 255, 0.12) !important;
   font-family: "Plus Jakarta Sans", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif !important;
   font-size: 13px !important;
   overflow: hidden !important;
@@ -188,7 +192,7 @@
 }
 
 #novadm-quality-dropdown .novadm-row-qual {
-  color: #0037b0 !important;
+  color: #0061ff !important;
   font-weight: 600 !important;
   white-space: nowrap !important;
 }

@@ -124,7 +124,7 @@ body {
 }
 
 .master-switch input:checked + .slider {
-  background: #0037b0;
+  background: #0061ff;
 }
 
 .master-switch input:checked + .slider::before {
@@ -195,8 +195,8 @@ body {
 }
 
 .circle-check:checked {
-  background: #0037b0;
-  border-color: #0037b0;
+  background: #0061ff;
+  border-color: #0061ff;
 }
 
 .circle-check:checked::after {
@@ -223,9 +223,9 @@ body {
   align-items: center;
   gap: 9px;
   width: 100%;
-  background: #f3f2fe;
+  background: #edf4ff;
   border: 1px solid transparent;
-  color: #1a1b23;
+  color: #141a24;
   padding: 9px 12px;
   border-radius: 9px;
   font-family: inherit;
@@ -237,13 +237,13 @@ body {
 }
 
 .btn-soft svg {
-  color: #0037b0;
+  color: #0061ff;
   flex-shrink: 0;
 }
 
 .btn-soft:hover {
-  background: #ededf9;
-  border-color: #c4c5d7;
+  background: #e5f0ff;
+  border-color: #b8d4ff;
 }
 
 /* Manual URL Input + Send */
@@ -274,7 +274,7 @@ body {
 }
 
 .btn-primary {
-  background: #0037b0;
+  background: #0061ff;
   border: none;
   color: #ffffff;
   padding: 8px 16px;
@@ -286,7 +286,7 @@ body {
 }
 
 .btn-primary:hover {
-  background: #1d4ed8;
+  background: #0050d6;
 }
 
 .btn-primary.full {

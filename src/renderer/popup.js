@@ -72,8 +72,8 @@
 
     const maxV = Math.max(64 * 1024, peakSpeed) * 1.15;
     const grad = ctx.createLinearGradient(0, 0, w, 0);
-    grad.addColorStop(0, '#6366f1');
-    grad.addColorStop(1, '#22d3ee');
+    grad.addColorStop(0, '#0061FF');
+    grad.addColorStop(1, '#3B9EFF');
 
     ctx.beginPath();
     ctx.moveTo(0, h);
@@ -84,7 +84,7 @@
     });
     ctx.lineTo(w, h);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(99, 102, 241, 0.22)';
+    ctx.fillStyle = 'rgba(0, 97, 255, 0.18)';
     ctx.fill();
 
     ctx.beginPath();
