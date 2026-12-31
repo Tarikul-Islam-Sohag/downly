@@ -13,6 +13,26 @@ const os = require('os');
 const DEFAULT_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
 
+// High-throughput persistent Keep-Alive agents for parallel connections
+const HTTP_AGENT = new http.Agent({
+  keepAlive: true,
+  keepAliveMsecs: 15000,
+  maxSockets: 128,
+  maxFreeSockets: 32,
+  scheduling: 'lifo'
+});
+
+const HTTPS_AGENT = new https.Agent({
+  keepAlive: true,
+  keepAliveMsecs: 15000,
+  maxSockets: 128,
+  maxFreeSockets: 32,
+  scheduling: 'lifo',
+  rejectUnauthorized: false
+});
+
+const WRITE_BUFFER_BYTES = 256 * 1024; // 256 KB coalesced disk writes for max throughput
+
 const CATEGORY_RULES = [
   {
     id: 'compressed',
@@ -264,8 +284,8 @@ class DownloadEngine extends EventEmitter {
     this.settings = {
       downloadDir: this.defaultDownloadDir,
       useCategoryFolders: true,
-      defaultConnections: 8,
-      maxConcurrent: 3,
+      defaultConnections: 16,
+      maxConcurrent: 4,
       speedLimitEnabled: false,
       speedLimitKBps: 2048,
       autoCatchBrowser: true,
@@ -470,7 +490,8 @@ class DownloadEngine extends EventEmitter {
         path: parsed.pathname + parsed.search,
         method: options.method || 'GET',
         headers: { ...(options.headers || {}) },
-        timeout: options.timeout || 20000,
+        timeout: options.timeout || 45000,
+        agent: isHttps ? HTTPS_AGENT : HTTP_AGENT,
         rejectUnauthorized: false
       };
 
@@ -508,6 +529,11 @@ class DownloadEngine extends EventEmitter {
         resolve({ req, res, finalUrl: targetUrl });
       });
 
+      req.on('socket', (socket) => {
+        if (socket && typeof socket.setNoDelay === 'function') {
+          socket.setNoDelay(true);
+        }
+      });
       req.on('timeout', () => {
         req.destroy(new Error('Connection timed out'));
       });
@@ -1088,37 +1114,82 @@ class DownloadEngine extends EventEmitter {
     }
   }
 
-  async _runSegmentWorker(item, seg, controller, useRange) {
-    if (useRange && seg.end >= 0 && seg.current > seg.end) {
-      seg.status = 'completed';
-      seg.speed = 0;
-      return;
+  _stealWorkForIdleSegment(item, idleSeg) {
+    // Dynamic Work-Stealing (IDM technique): split the largest remaining active segment in half!
+    if (!item.acceptRanges || !Array.isArray(item.segments) || item.segments.length < 2 || item.segments.length >= 64) {
+      return null;
     }
+    let bestDonor = null;
+    let maxRemaining = 512 * 1024; // Only split if donor has > 512 KB left
+    for (const s of item.segments) {
+      if (s === idleSeg || s.status !== 'active' || s.end < 0) continue;
+      const rem = s.end - s.current;
+      if (rem > maxRemaining) {
+        maxRemaining = rem;
+        bestDonor = s;
+      }
+    }
+    if (!bestDonor) return null;
 
-    let retries = 0;
-    const maxRetries = 4;
+    const mid = bestDonor.current + Math.floor((bestDonor.end - bestDonor.current) / 2);
+    const stolenEnd = bestDonor.end;
+    bestDonor.end = mid;
 
-    while (!controller.aborted && retries <= maxRetries) {
-      try {
-        await this._transferSegmentOnce(item, seg, controller, useRange);
-        if (!controller.aborted) {
-          seg.status = 'completed';
-          seg.speed = 0;
+    const stolenSeg = {
+      index: item.segments.length,
+      start: mid + 1,
+      current: mid + 1,
+      end: stolenEnd,
+      speed: 0,
+      status: 'active'
+    };
+    item.segments.push(stolenSeg);
+    return stolenSeg;
+  }
+
+  async _runSegmentWorker(item, initialSeg, controller, useRange) {
+    let seg = initialSeg;
+    while (!controller.aborted) {
+      if (useRange && seg.end >= 0 && seg.current > seg.end) {
+        seg.status = 'completed';
+        seg.speed = 0;
+        const stolen = this._stealWorkForIdleSegment(item, seg);
+        if (stolen) {
+          seg = stolen;
+          continue;
         }
         return;
-      } catch (err) {
-        if (controller.aborted) return;
-        retries++;
-        seg.speed = 0;
-        if (retries > maxRetries) {
-          seg.status = 'error';
-          throw err;
+      }
+
+      let retries = 0;
+      const maxRetries = 10;
+
+      while (!controller.aborted && retries <= maxRetries) {
+        try {
+          await this._transferSegmentOnce(item, seg, controller, useRange);
+          if (controller.aborted) return;
+          break; // Completed this range; loop outer while to check for work-stealing!
+        } catch (err) {
+          if (controller.aborted) return;
+          retries++;
+          seg.speed = 0;
+          if (retries > maxRetries) {
+            seg.status = 'error';
+            throw err;
+          }
+          const backoffMs = Math.min(8000, 450 * Math.pow(1.6, retries - 1) + Math.random() * 400);
+          this._appendLog(
+            item,
+            `Connection #${seg.index + 1} retrying (${retries}/${maxRetries}): ${err.message}`
+          );
+          await new Promise((r) => setTimeout(r, backoffMs));
         }
-        this._appendLog(
-          item,
-          `Connection #${seg.index + 1} retrying (${retries}/${maxRetries}): ${err.message}`
-        );
-        await new Promise((r) => setTimeout(r, 900 * retries));
+      }
+
+      if (!useRange) {
+        seg.status = 'completed';
+        seg.speed = 0;
+        return;
       }
     }
   }
@@ -1139,7 +1210,7 @@ class DownloadEngine extends EventEmitter {
     const { req, res } = await this._requestWithRedirects(item.finalUrl || item.url, {
       method: 'GET',
       headers,
-      timeout: 30000,
+      timeout: 45000,
       onRequest: (r) => {
         controller.requests.add(r);
         r.on('close', () => controller.requests.delete(r));
@@ -1148,6 +1219,49 @@ class DownloadEngine extends EventEmitter {
 
     controller.responses.add(res);
     res.on('close', () => controller.responses.delete(res));
+
+    // Coalesced 256KB write buffer dramatically reduces Windows disk syscalls & boosts speed
+    let pendingChunks = [];
+    let pendingLen = 0;
+
+    const flushBuffer = async (allowOnPause = false) => {
+      if (pendingLen === 0 || !controller.fileHandle || (controller.aborted && !allowOnPause)) {
+        pendingChunks = [];
+        pendingLen = 0;
+        return;
+      }
+      const combined = pendingChunks.length === 1 ? pendingChunks[0] : Buffer.concat(pendingChunks, pendingLen);
+      pendingChunks = [];
+      pendingLen = 0;
+
+      let writeLen = combined.length;
+      if (useRange && seg.end >= 0) {
+        const maxAllowed = seg.end - seg.current + 1;
+        if (maxAllowed <= 0) return;
+        if (writeLen > maxAllowed) writeLen = maxAllowed;
+      }
+
+      await controller.fileHandle.write(combined, 0, writeLen, seg.current);
+      seg.current += writeLen;
+      segBytesSinceTick += writeLen;
+
+      const now = Date.now();
+      if (now - segLastTick >= 200) {
+        seg.speed = Math.round((segBytesSinceTick * 1000) / Math.max(1, now - segLastTick));
+        segBytesSinceTick = 0;
+        segLastTick = now;
+      }
+
+      if (item.segments.length > 1) {
+        let sum = 0;
+        for (const s of item.segments) {
+          sum += Math.max(0, s.current - s.start);
+        }
+        item.downloadedBytes = sum;
+      } else {
+        item.downloadedBytes = seg.current;
+      }
+    };
 
     try {
       if (controller.aborted) {
@@ -1165,10 +1279,9 @@ class DownloadEngine extends EventEmitter {
       // Guard: if we requested Range for segment > 0, server MUST return 206
       if (useRange && code === 200 && seg.index > 0) {
         res.destroy();
-        return; // Segment 0 will stream full response if server dropped range support
+        return;
       }
       if (useRange && code === 200 && seg.index === 0) {
-        // Server ignored Range header; fall back to single-stream on segment 0
         const totalLen = Number(res.headers['content-length']) || 0;
         item.acceptRanges = false;
         item.totalBytes = totalLen;
@@ -1179,62 +1292,43 @@ class DownloadEngine extends EventEmitter {
         useRange = false;
       }
 
-      // Sequential async iteration guarantees strict backpressure & zero EOF/write race conditions
       for await (const chunk of res) {
         if (controller.aborted || !controller.fileHandle) {
+          await flushBuffer(controller.paused).catch(() => {});
           res.destroy();
           return;
         }
 
-        let writeLen = chunk.length;
-        if (useRange && seg.end >= 0) {
-          const maxAllowed = seg.end - seg.current + 1;
-          if (maxAllowed <= 0) {
+        if (this.limiter.limitBytesPerSec > 0) {
+          await this.limiter.consume(chunk.length);
+          if (controller.aborted || !controller.fileHandle) {
+            await flushBuffer(controller.paused).catch(() => {});
             res.destroy();
             return;
           }
-          if (writeLen > maxAllowed) writeLen = maxAllowed;
         }
 
-        await this.limiter.consume(writeLen);
-        if (controller.aborted || !controller.fileHandle) {
-          res.destroy();
-          return;
-        }
+        pendingChunks.push(chunk);
+        pendingLen += chunk.length;
 
-        await controller.fileHandle.write(chunk, 0, writeLen, seg.current);
-        seg.current += writeLen;
-        segBytesSinceTick += writeLen;
-
-        const now = Date.now();
-        if (now - segLastTick >= 250) {
-          seg.speed = Math.round((segBytesSinceTick * 1000) / Math.max(1, now - segLastTick));
-          segBytesSinceTick = 0;
-          segLastTick = now;
-        }
-
-        // Recompute total downloaded bytes accurately
-        if (item.segments.length > 1) {
-          let sum = 0;
-          for (const s of item.segments) {
-            sum += Math.max(0, s.current - s.start);
+        const reachedEnd = useRange && seg.end >= 0 && seg.current + pendingLen > seg.end;
+        if (pendingLen >= WRITE_BUFFER_BYTES || reachedEnd) {
+          await flushBuffer(false);
+          if (useRange && seg.end >= 0 && seg.current > seg.end) {
+            res.destroy();
+            return;
           }
-          item.downloadedBytes = sum;
-        } else {
-          item.downloadedBytes = seg.current;
-        }
-
-        if (useRange && seg.end >= 0 && seg.current > seg.end) {
-          res.destroy();
-          return;
         }
       }
+
+      await flushBuffer(controller.paused);
 
       if (controller.aborted) return;
       if (useRange && seg.end >= 0 && seg.current <= seg.end) {
         throw new Error('Premature stream EOF before byte range completed');
       }
     } catch (err) {
+      await flushBuffer(controller.paused).catch(() => {});
       if (controller.aborted) return;
       throw err;
     } finally {
@@ -1892,8 +1986,22 @@ class DownloadEngine extends EventEmitter {
         '--no-playlist',
         '--continue',
         '--no-warnings',
+        '--retries',
+        '15',
+        '--fragment-retries',
+        '15',
+        '--retry-sleep',
+        '2',
+        '--file-access-retries',
+        '10',
+        '--socket-timeout',
+        '30',
+        '--http-chunk-size',
+        '10M',
+        '--buffer-size',
+        '1M',
         '--concurrent-fragments',
-        String(Math.min(8, Math.max(1, Number(item.connections) || 8))),
+        String(Math.min(16, Math.max(8, Number(item.connections) || 16))),
         '--print',
         'after_move:NOVADM_FINAL:%(filepath)s'
       ];

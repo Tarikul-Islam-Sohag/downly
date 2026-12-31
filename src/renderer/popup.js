@@ -7,7 +7,7 @@
   let downloadId = params.get('id') || '';
   let confirmToken = params.get('confirm') || '';
   let currentItem = null;
-  let pinned = true;
+  let pinned = false;
   let showGraph = false;
   let showDetails = false;
   let cancelArmed = false;

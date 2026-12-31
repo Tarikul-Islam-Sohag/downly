@@ -97,7 +97,7 @@ function createFramelessPopupWindow(title, queryObj, initialH = 315) {
     minimizable: true,
     maximizable: false,
     fullscreenable: false,
-    alwaysOnTop: true,
+    alwaysOnTop: false,
     skipTaskbar: false,
     hasShadow: false,
     backgroundColor: '#00000000',
@@ -118,10 +118,15 @@ function createFramelessPopupWindow(title, queryObj, initialH = 315) {
 
   popup.once('ready-to-show', () => {
     if (!popup.isDestroyed()) {
-      popup.setAlwaysOnTop(true, 'screen-saver');
+      // Bring cleanly to front ONCE on spawn, then release Always-on-Top so clicking Chrome/other apps puts it behind like a normal window!
+      popup.setAlwaysOnTop(true, 'floating');
       popup.show();
-      popup.moveTop();
       popup.focus();
+      setTimeout(() => {
+        if (!popup.isDestroyed()) {
+          popup.setAlwaysOnTop(false);
+        }
+      }, 150);
     }
   });
 
@@ -172,9 +177,8 @@ function spawnDownloadPopup(record) {
   const existing = popupWindows.get(record.id);
   if (existing && !existing.isDestroyed()) {
     if (existing.isMinimized()) existing.restore();
-    existing.setAlwaysOnTop(true, 'screen-saver');
     existing.show();
-    existing.moveTop();
+    existing.focus();
     return existing;
   }
 
@@ -191,9 +195,8 @@ function spawnDownloadPopup(record) {
           autoClosePopup: Boolean(engine.settings.autoClosePopup)
         });
         if (win.isMinimized()) win.restore();
-        win.setAlwaysOnTop(true, 'screen-saver');
         win.show();
-        win.moveTop();
+        win.focus();
         return win;
       }
     }
