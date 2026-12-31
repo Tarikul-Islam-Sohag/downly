@@ -4,6 +4,10 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('downlyPopup', {
   getInitialDownload: (id) => ipcRenderer.invoke('popup:get-download', id),
+  getPendingConfirm: (token) => ipcRenderer.invoke('popup:get-pending', token),
+  confirmStart: (token, overrides) => ipcRenderer.invoke('popup:confirm-start', { token, overrides }),
+  cancelPending: (token) => ipcRenderer.invoke('popup:cancel-pending', token),
+  chooseFolder: (defaultPath) => ipcRenderer.invoke('popup:choose-folder', defaultPath),
   pause: (id) => ipcRenderer.invoke('engine:pause', id),
   resume: (id) => ipcRenderer.invoke('engine:resume', id),
   cancel: (id) => ipcRenderer.invoke('engine:remove', { id, deleteFile: true }),

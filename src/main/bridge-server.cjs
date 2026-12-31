@@ -138,6 +138,7 @@ class ExtensionBridgeServer extends EventEmitter {
           url: body.url,
           filename: body.filename || '',
           totalBytes: Number(body.fileSize) || 0,
+          qualityLabel: body.qualityLabel || '',
           headers,
           sourcePage: body.pageUrl || body.referrer || '',
           isVideoSite: Boolean(body.isVideoSite),
@@ -146,6 +147,7 @@ class ExtensionBridgeServer extends EventEmitter {
           mergeContainer: body.mergeContainer || 'mp4',
           isSubtitle: Boolean(body.isSubtitle),
           subLang: body.subLang || 'en',
+          requireConfirm: body.requireConfirm !== false,
           startImmediately: Boolean(body.startImmediately),
           forceDialog: Boolean(body.forceDialog)
         });

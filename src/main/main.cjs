@@ -17,8 +17,9 @@ const {
   screen
 } = require('electron');
 
-const { DownloadEngine } = require('./engine.cjs');
+const { DownloadEngine, detectCategory, sanitizeFilename } = require('./engine.cjs');
 const { ExtensionBridgeServer } = require('./bridge-server.cjs');
+const crypto = require('crypto');
 
 let mainWindow = null;
 let tray = null;
@@ -31,6 +32,8 @@ let clipboardTimer = null;
 // Standalone frameless progress popups: downloadId -> BrowserWindow
 const popupWindows = new Map();
 const popupLastEmit = new Map(); // downloadId -> timestamp (for ~15fps throttling)
+// Pending IDM-style confirm payloads: token -> { payload, win }
+const pendingConfirms = new Map();
 
 function getAppIconPath() {
   const icoPath = path.join(__dirname, '..', '..', 'build', 'icon.ico');
@@ -63,6 +66,101 @@ function bringWindowToFront() {
   mainWindow.focus();
 }
 
+function getCenteredPopupBounds(popupW, popupH) {
+  let display;
+  try {
+    display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  } catch (_) {
+    display = screen.getPrimaryDisplay();
+  }
+  const { width: workW, height: workH, x: workX, y: workY } = display.workArea;
+  const openCount = popupWindows.size + pendingConfirms.size;
+  const stagger = (openCount % 6) * 26;
+  return {
+    x: Math.round(workX + (workW - popupW) / 2 + stagger),
+    y: Math.round(workY + (workH - popupH) / 2 + stagger)
+  };
+}
+
+function createFramelessPopupWindow(title, queryObj, initialH = 315) {
+  const popupW = 468;
+  const { x, y } = getCenteredPopupBounds(popupW, initialH);
+
+  const popup = new BrowserWindow({
+    width: popupW,
+    height: initialH,
+    x,
+    y,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    minimizable: true,
+    maximizable: false,
+    fullscreenable: false,
+    alwaysOnTop: true,
+    skipTaskbar: false,
+    hasShadow: false,
+    backgroundColor: '#00000000',
+    icon: getAppIconPath(),
+    title,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'popup-preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false
+    }
+  });
+
+  popup.loadFile(path.join(__dirname, '..', 'renderer', 'popup.html'), {
+    query: queryObj
+  });
+
+  popup.once('ready-to-show', () => {
+    if (!popup.isDestroyed()) {
+      popup.setAlwaysOnTop(true, 'screen-saver');
+      popup.show();
+      popup.moveTop();
+      popup.focus();
+    }
+  });
+
+  return popup;
+}
+
+/**
+ * Spawn an IDM-style confirmation popup centered on the active screen, ALWAYS ON TOP of all browser tabs.
+ * Never brings the main dashboard window to foreground!
+ */
+function spawnConfirmPopup(payload) {
+  const token = crypto.randomUUID();
+  const cleanName = sanitizeFilename(
+    payload.filename || (payload.url ? payload.url.split('?')[0].split('/').pop() : '') || 'download.bin'
+  );
+  const cat = payload.isSubtitle
+    ? { id: 'documents', folder: 'Documents' }
+    : payload.isVideoSite
+    ? { id: 'video', folder: 'Video' }
+    : detectCategory(cleanName, payload.url);
+  const suggestedDir = engine._getCategoryFolder(cat);
+
+  const enriched = {
+    ...payload,
+    filename: cleanName,
+    saveDir: suggestedDir,
+    category: cat.id
+  };
+
+  const popup = createFramelessPopupWindow(`Downly — Confirm Download`, { confirm: token }, 330);
+  pendingConfirms.set(token, { payload: enriched, win: popup });
+
+  popup.on('closed', () => {
+    pendingConfirms.delete(token);
+  });
+
+  return popup;
+}
+
 /**
  * Spawn an independent, frameless, floating Download Progress Popup Window (IDM / Raycast style).
  * NEVER brings the main dashboard window to foreground!
@@ -70,11 +168,13 @@ function bringWindowToFront() {
 function spawnDownloadPopup(record) {
   if (!record || !record.id) return null;
 
-  // If popup for this exact download already exists, show & focus it
+  // If popup for this exact download already exists (e.g. morphed from Confirm popup), show & focus it
   const existing = popupWindows.get(record.id);
   if (existing && !existing.isDestroyed()) {
     if (existing.isMinimized()) existing.restore();
+    existing.setAlwaysOnTop(true, 'screen-saver');
     existing.show();
+    existing.moveTop();
     return existing;
   }
 
@@ -91,58 +191,16 @@ function spawnDownloadPopup(record) {
           autoClosePopup: Boolean(engine.settings.autoClosePopup)
         });
         if (win.isMinimized()) win.restore();
+        win.setAlwaysOnTop(true, 'screen-saver');
         win.show();
+        win.moveTop();
         return win;
       }
     }
   }
 
-  const display = screen.getPrimaryDisplay();
-  const { width: workW, height: workH, x: workX, y: workY } = display.workArea;
-  const popupW = 468;
-  const popupH = 310;
-  const openCount = popupWindows.size;
-  const stagger = (openCount % 6) * 28;
-  const posX = Math.round(workX + (workW - popupW) / 2 + stagger);
-  const posY = Math.round(workY + (workH - popupH) / 2 + stagger);
-
-  const popup = new BrowserWindow({
-    width: popupW,
-    height: popupH,
-    x: posX,
-    y: posY,
-    frame: false,
-    transparent: true,
-    resizable: false,
-    minimizable: true,
-    maximizable: false,
-    fullscreenable: false,
-    alwaysOnTop: false,
-    skipTaskbar: false,
-    hasShadow: false,
-    backgroundColor: '#00000000',
-    icon: getAppIconPath(),
-    title: `Downly — ${record.filename}`,
-    show: false,
-    webPreferences: {
-      preload: path.join(__dirname, 'popup-preload.cjs'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: false
-    }
-  });
-
+  const popup = createFramelessPopupWindow(`Downly — ${record.filename}`, { id: record.id }, 310);
   popupWindows.set(record.id, popup);
-
-  popup.loadFile(path.join(__dirname, '..', 'renderer', 'popup.html'), {
-    query: { id: record.id }
-  });
-
-  popup.once('ready-to-show', () => {
-    if (!popup.isDestroyed()) {
-      popup.show();
-    }
-  });
 
   popup.on('closed', () => {
     for (const [k, w] of popupWindows.entries()) {
@@ -415,23 +473,27 @@ function wireEngineAndBridgeEvents() {
   bridge.on('extension-status', (st) => sendToRenderer('bridge:status', st));
   bridge.on('media-detected', (list) => sendToRenderer('bridge:media-detected', list));
 
-  // CRITICAL: When catching a download from the browser, start it and ONLY spawn the compact floating popup.
+  // CRITICAL: When catching a download from the browser, show IDM-style Confirm popup centered & ALWAYS ON TOP.
   // Do NOT bring the main dashboard window to foreground!
   bridge.on('catch-download', async (payload) => {
-    await engine.addDownload({
-      url: payload.url,
-      filename: payload.filename,
-      totalBytes: payload.totalBytes,
-      headers: payload.headers,
-      category: payload.isSubtitle ? 'documents' : payload.isVideoSite ? 'video' : undefined,
-      isVideoSite: payload.isVideoSite,
-      videoFormat: payload.videoFormat || 'best',
-      videoFormatSpec: payload.videoFormatSpec || '',
-      mergeContainer: payload.mergeContainer || 'mp4',
-      isSubtitle: Boolean(payload.isSubtitle),
-      subLang: payload.subLang || 'en',
-      startNow: true
-    });
+    if (payload.requireConfirm !== false || engine.settings.showCatchDialog) {
+      spawnConfirmPopup(payload);
+    } else {
+      await engine.addDownload({
+        url: payload.url,
+        filename: payload.filename,
+        totalBytes: payload.totalBytes,
+        headers: payload.headers,
+        category: payload.isSubtitle ? 'documents' : payload.isVideoSite ? 'video' : undefined,
+        isVideoSite: payload.isVideoSite,
+        videoFormat: payload.videoFormat || 'best',
+        videoFormatSpec: payload.videoFormatSpec || '',
+        mergeContainer: payload.mergeContainer || 'mp4',
+        isSubtitle: Boolean(payload.isSubtitle),
+        subLang: payload.subLang || 'en',
+        startNow: true
+      });
+    }
   });
 
   bridge.on('catch-batch', (payload) => {
@@ -458,6 +520,75 @@ function registerIpcHandlers() {
       download: engine.getDownload(id),
       autoClosePopup: Boolean(engine.settings.autoClosePopup)
     };
+  });
+
+  ipcMain.handle('popup:get-pending', async (_e, token) => {
+    const entry = pendingConfirms.get(token);
+    if (!entry) return null;
+    return {
+      payload: entry.payload,
+      autoClosePopup: Boolean(engine.settings.autoClosePopup)
+    };
+  });
+
+  ipcMain.handle('popup:confirm-start', async (event, { token, overrides }) => {
+    const entry = pendingConfirms.get(token);
+    if (!entry) return null;
+    const { payload, win } = entry;
+    pendingConfirms.delete(token);
+
+    const record = await engine.addDownload({
+      url: payload.url,
+      filename: (overrides && overrides.filename) || payload.filename,
+      saveDir: (overrides && overrides.saveDir) || payload.saveDir,
+      totalBytes: payload.totalBytes,
+      headers: payload.headers,
+      category: payload.category,
+      isVideoSite: payload.isVideoSite,
+      videoFormat: payload.videoFormat || 'best',
+      videoFormatSpec: payload.videoFormatSpec || '',
+      mergeContainer: payload.mergeContainer || 'mp4',
+      isSubtitle: Boolean(payload.isSubtitle),
+      subLang: payload.subLang || 'en',
+      startNow: true
+    });
+
+    // Re-bind this exact popup window to the new downloadId so it morphs cleanly without opening a 2nd window
+    const senderWin = win && !win.isDestroyed() ? win : BrowserWindow.fromWebContents(event.sender);
+    if (senderWin && !senderWin.isDestroyed()) {
+      // Close any duplicate popup spawned by download-added event
+      const dup = popupWindows.get(record.id);
+      if (dup && dup !== senderWin && !dup.isDestroyed()) {
+        dup.destroy();
+      }
+      popupWindows.set(record.id, senderWin);
+      senderWin.setTitle(`Downly — ${record.filename}`);
+      senderWin.on('closed', () => {
+        for (const [k, w] of popupWindows.entries()) {
+          if (w === senderWin) popupWindows.delete(k);
+        }
+      });
+    }
+
+    return record;
+  });
+
+  ipcMain.handle('popup:cancel-pending', (event, token) => {
+    pendingConfirms.delete(token);
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (win && !win.isDestroyed()) win.close();
+    return true;
+  });
+
+  ipcMain.handle('popup:choose-folder', async (event, defaultPath) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    const res = await dialog.showOpenDialog(win, {
+      title: 'Select Save Folder',
+      defaultPath: defaultPath || engine.settings.downloadDir,
+      properties: ['openDirectory', 'createDirectory']
+    });
+    if (res.canceled || !res.filePaths.length) return null;
+    return res.filePaths[0];
   });
 
   ipcMain.handle('popup:open-for-download', async (_e, id) => {

@@ -5,8 +5,9 @@
   const params = new URLSearchParams(window.location.search);
 
   let downloadId = params.get('id') || '';
+  let confirmToken = params.get('confirm') || '';
   let currentItem = null;
-  let pinned = false;
+  let pinned = true;
   let showGraph = false;
   let showDetails = false;
   let cancelArmed = false;
@@ -311,8 +312,18 @@
     }
   });
 
-  // Keyboard shortcuts: Space (Pause/Resume), Esc (Minimize/Hide)
+  // Keyboard shortcuts: Enter (Confirm Start), Space (Pause/Resume), Esc (Minimize/Cancel)
   document.addEventListener('keydown', (e) => {
+    if (confirmToken) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('btnConfirmStart').click();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        api.cancelPending(confirmToken);
+      }
+      return;
+    }
     if (e.code === 'Space') {
       e.preventDefault();
       if (currentItem && currentItem.status !== 'completed') {
@@ -325,6 +336,38 @@
     }
   });
 
+  // Confirm view actions
+  document.getElementById('btnConfirmBrowse').addEventListener('click', async () => {
+    const dir = await api.chooseFolder(document.getElementById('confirmSaveDir').value);
+    if (dir) document.getElementById('confirmSaveDir').value = dir;
+  });
+
+  document.getElementById('btnConfirmCancel').addEventListener('click', () => {
+    if (confirmToken) api.cancelPending(confirmToken);
+    else api.close();
+  });
+
+  document.getElementById('btnConfirmStart').addEventListener('click', async () => {
+    if (!confirmToken) return;
+    const btn = document.getElementById('btnConfirmStart');
+    btn.disabled = true;
+    btn.textContent = 'Starting...';
+    const token = confirmToken;
+    confirmToken = '';
+    const record = await api.confirmStart(token, {
+      filename: document.getElementById('confirmFileName').value.trim(),
+      saveDir: document.getElementById('confirmSaveDir').value.trim()
+    });
+    if (record && record.id) {
+      downloadId = record.id;
+      document.getElementById('confirmView').classList.add('hidden');
+      renderItem(record);
+      syncWindowHeight();
+    } else {
+      api.close();
+    }
+  });
+
   // Live IPC listeners
   api.onDownloadUpdated((updated) => {
     if (updated && updated.id === downloadId) {
@@ -334,9 +377,11 @@
 
   api.onSwitchDownload(({ download, autoClosePopup }) => {
     if (!download) return;
+    confirmToken = '';
     downloadId = download.id;
     autoCloseEnabled = Boolean(autoClosePopup);
     document.getElementById('chkAutoClose').checked = autoCloseEnabled;
+    document.getElementById('confirmView').classList.add('hidden');
     if (autoCloseTimer) {
       clearInterval(autoCloseTimer);
       autoCloseTimer = null;
@@ -347,13 +392,46 @@
     syncWindowHeight();
   });
 
-  // Initial load
-  api.getInitialDownload(downloadId).then(({ download, autoClosePopup }) => {
-    autoCloseEnabled = Boolean(autoClosePopup);
-    document.getElementById('chkAutoClose').checked = autoCloseEnabled;
-    if (download) {
-      renderItem(download);
+  // Initial load: either IDM-style Confirm mode OR live Download Progress mode
+  if (confirmToken) {
+    api.getPendingConfirm(confirmToken).then((res) => {
+      if (!res || !res.payload) {
+        api.close();
+        return;
+      }
+      const p = res.payload;
+      autoCloseEnabled = Boolean(res.autoClosePopup);
+      document.getElementById('chkAutoClose').checked = autoCloseEnabled;
+      document.getElementById('activeView').classList.add('hidden');
+      document.getElementById('completedView').classList.add('hidden');
+      document.getElementById('confirmView').classList.remove('hidden');
+
+      document.getElementById('extBadge').textContent = getExt(p.filename);
+      document.getElementById('fileName').textContent = 'Confirm Download';
+      document.getElementById('fileName').title = p.filename;
+      const pillEl = document.getElementById('statusPill');
+      pillEl.textContent = 'Ready';
+      pillEl.className = 'status-pill downloading';
+
+      const parts = [];
+      if (p.qualityLabel) parts.push(p.qualityLabel);
+      if (p.totalBytes > 0) parts.push(formatBytes(p.totalBytes));
+      parts.push(getHost(p.url));
+      document.getElementById('confirmMetaText').textContent = parts.join(' • ');
+
+      document.getElementById('confirmFileName').value = p.filename || '';
+      document.getElementById('confirmSaveDir').value = p.saveDir || '';
       syncWindowHeight();
-    }
-  });
+      document.getElementById('btnConfirmStart').focus();
+    });
+  } else {
+    api.getInitialDownload(downloadId).then(({ download, autoClosePopup }) => {
+      autoCloseEnabled = Boolean(autoClosePopup);
+      document.getElementById('chkAutoClose').checked = autoCloseEnabled;
+      if (download) {
+        renderItem(download);
+        syncWindowHeight();
+      }
+    });
+  }
 })();

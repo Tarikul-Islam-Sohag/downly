@@ -155,12 +155,71 @@ body {
 }
 
 /* Body Sections */
+.confirm-view,
 .active-view,
 .completed-view {
   padding: 13px 14px 12px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 11px;
+}
+
+.confirm-info-pill {
+  font-size: 11.5px;
+  color: #a5b4fc;
+  background: rgba(99, 102, 241, 0.12);
+  border: 1px solid rgba(99, 102, 241, 0.25);
+  border-radius: 8px;
+  padding: 7px 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.confirm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.confirm-field label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #a1a1aa;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.confirm-field input {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 7px;
+  padding: 7px 9px;
+  color: #fafafa;
+  font-family: inherit;
+  font-size: 12.5px;
+  outline: none;
+  user-select: text;
+}
+
+.confirm-field input:focus {
+  border-color: #6366f1;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.confirm-dir-row {
+  display: flex;
+  gap: 6px;
+}
+
+.confirm-dir-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.confirm-hint {
+  font-size: 11px;
+  color: #71717a;
 }
 
 /* 2-Column Compact Metrics Grid */

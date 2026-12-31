@@ -169,6 +169,8 @@ async function sendDownloadToDesktop(payload) {
       mergeContainer: payload.mergeContainer || 'mp4',
       isSubtitle: Boolean(payload.isSubtitle),
       subLang: payload.subLang || 'en',
+      qualityLabel: payload.qualityLabel || '',
+      requireConfirm: payload.requireConfirm !== false,
       startImmediately: Boolean(payload.startImmediately),
       forceDialog: Boolean(payload.forceDialog)
     })
@@ -459,8 +461,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           mergeContainer: msg.mergeContainer || 'mp4',
           isSubtitle: Boolean(msg.isSubtitle),
           subLang: msg.subLang || 'en',
+          qualityLabel: msg.qualityLabel || '',
+          requireConfirm: msg.requireConfirm !== false,
           startImmediately: Boolean(msg.startImmediately),
-          forceDialog: msg.startImmediately ? false : true
+          forceDialog: false
         });
         sendResponse({ ok: true });
       } catch (err) {
