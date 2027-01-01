@@ -242,7 +242,9 @@
     updateSidebarCounts();
     const tr = document.querySelector(`#downloadTableBody tr[data-id="${item.id}"]`);
     if (!tr) {
-      renderTable();
+      if (getFilteredDownloads().some((d) => d.id === item.id)) {
+        renderTable();
+      }
       return;
     }
 
@@ -507,7 +509,7 @@
     const container = document.getElementById('detectedMediaList');
     if (!container) return;
     if (state.detectedMedia.length === 0) {
-      container.innerHTML = `<div class="muted-sm" style="padding:10px;">No media streams sniffed yet in this session. Open YouTube or play an MP4/WebM video in your browser with the NovaDM extension active.</div>`;
+      container.innerHTML = `<div class="muted-sm" style="padding:10px;">No media streams sniffed yet in this session. Open YouTube or play an MP4/WebM video in your browser with the Downly extension active.</div>`;
       return;
     }
 
@@ -538,7 +540,7 @@
     document.getElementById('addFilenameInput').value = prefill.filename || '';
     document.getElementById('addSaveDirInput').value = state.settings.downloadDir || '';
     document.getElementById('addConnectionsSelect').value = String(
-      state.settings.defaultConnections || 8
+      state.settings.defaultConnections || 16
     );
     document.getElementById('addRefererInput').value =
       (prefill.headers && (prefill.headers.referer || prefill.headers.Referer)) || '';
@@ -605,7 +607,7 @@
     const filename = document.getElementById('addFilenameInput').value.trim();
     const category = document.getElementById('addCategorySelect').value;
     const saveDir = document.getElementById('addSaveDirInput').value.trim();
-    const connections = Number(document.getElementById('addConnectionsSelect').value) || 8;
+    const connections = Number(document.getElementById('addConnectionsSelect').value) || 16;
     const referer = document.getElementById('addRefererInput').value.trim();
 
     const headers = { ...state.pendingHeaders };
@@ -642,7 +644,7 @@
       `${state.batchSelectedUrls.size} of ${state.batchCandidates.length} links selected`;
 
     if (filtered.length === 0) {
-      box.innerHTML = `<div class="muted-sm" style="padding:12px;">No matching links yet. Enter a webpage URL above and click Scan Page, or use "Download All Links with NovaDM" from the Browser Extension.</div>`;
+      box.innerHTML = `<div class="muted-sm" style="padding:12px;">No matching links yet. Enter a webpage URL above and click Scan Page, or use "Download All Links on Page with Downly" from the Browser Extension.</div>`;
       return;
     }
 
@@ -722,7 +724,9 @@
 
     // Subscribe to backend events
     api.on('engine:download-added', (item) => {
-      state.downloads.unshift(item);
+      if (!state.downloads.some((d) => d.id === item.id)) {
+        state.downloads.unshift(item);
+      }
       state.activeInspectId = item.id;
       renderTable();
       renderInspector();
@@ -1017,7 +1021,7 @@
   function populateAndOpenSettings() {
     const s = state.settings;
     document.getElementById('optDownloadDir').value = s.downloadDir || '';
-    document.getElementById('optDefaultConns').value = String(s.defaultConnections || 8);
+    document.getElementById('optDefaultConns').value = String(s.defaultConnections || 16);
     document.getElementById('optMaxConcurrent').value = s.maxConcurrent || 3;
     document.getElementById('optSpeedLimitKBps').value = s.speedLimitKBps || 2048;
     document.getElementById('optThemeSelect').value = s.theme || 'whitelight';
@@ -1052,7 +1056,7 @@
 
     await api.updateSettings({
       downloadDir: document.getElementById('optDownloadDir').value.trim(),
-      defaultConnections: Number(document.getElementById('optDefaultConns').value) || 8,
+      defaultConnections: Number(document.getElementById('optDefaultConns').value) || 16,
       maxConcurrent: Number(document.getElementById('optMaxConcurrent').value) || 3,
       speedLimitKBps: Number(document.getElementById('optSpeedLimitKBps').value) || 2048,
       theme: document.getElementById('optThemeSelect').value,
@@ -1367,7 +1371,7 @@
       e.preventDefault();
       openModal('modalBatchGrabber');
     } else if (e.key === 'Escape') {
-      document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((m) => m.classList.add('hidden'));
+      document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((m) => closeModal(m.id));
       document.getElementById('rowContextMenu').classList.add('hidden');
     } else if (e.key === 'Delete' && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
       const ids = getTargetIds();

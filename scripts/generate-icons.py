@@ -2,7 +2,7 @@
 import os
 from PIL import Image, ImageDraw
 
-BASE_DIR = r"e:\App\NovaDownloadManager"
+BASE_DIR = r"e:\App\Downly"
 BUILD_DIR = os.path.join(BASE_DIR, "build")
 EXT_ICON_DIR = os.path.join(BASE_DIR, "browser-extension", "icons")
 

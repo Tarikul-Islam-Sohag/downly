@@ -46,7 +46,7 @@ async function pingDesktopBridge() {
     const timer = setTimeout(() => controller.abort(), 2200);
     const res = await fetch(`${BRIDGE_BASE}/ping`, {
       method: 'GET',
-      headers: { 'X-NovaDM-Client': 'NovaDM-Extension/1.0' },
+      headers: { 'X-Downly-Client': 'Downly-Extension/1.0' },
       signal: controller.signal
     });
     clearTimeout(timer);
@@ -153,7 +153,7 @@ async function sendDownloadToDesktop(payload) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-NovaDM-Client': 'NovaDM-Extension/1.0'
+      'X-Downly-Client': 'Downly-Extension/1.0'
     },
     body: JSON.stringify({
       url: payload.url,
@@ -170,7 +170,7 @@ async function sendDownloadToDesktop(payload) {
       isSubtitle: Boolean(payload.isSubtitle),
       subLang: payload.subLang || 'en',
       qualityLabel: payload.qualityLabel || '',
-      requireConfirm: payload.requireConfirm !== false,
+      requireConfirm: typeof payload.requireConfirm === 'boolean' ? payload.requireConfirm : undefined,
       startImmediately: Boolean(payload.startImmediately),
       forceDialog: Boolean(payload.forceDialog)
     })
@@ -299,7 +299,7 @@ chrome.webRequest.onHeadersReceived.addListener(
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-NovaDM-Client': 'NovaDM-Extension/1.0'
+            'X-Downly-Client': 'Downly-Extension/1.0'
           },
           body: JSON.stringify({ ...entry, cookies })
         }).catch(() => {});
@@ -351,7 +351,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       });
     } else if (tab && tab.id) {
       chrome.tabs.update(tab.id, {
-        url: `novadm://add?url=${encodeURIComponent(targetUrl)}&referer=${encodeURIComponent(info.pageUrl || '')}`
+        url: `downly://add?url=${encodeURIComponent(targetUrl)}&referer=${encodeURIComponent(info.pageUrl || '')}`
       });
     }
   } else if (info.menuItemId === 'novadm-dl-video-page') {
@@ -397,7 +397,7 @@ async function grabAllLinksFromTab(tab) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-NovaDM-Client': 'NovaDM-Extension/1.0'
+        'X-Downly-Client': 'Downly-Extension/1.0'
       },
       body: JSON.stringify({
         pageTitle: tab.title || '',
@@ -456,7 +456,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'X-NovaDM-Client': 'NovaDM-Extension/1.0'
+              'X-Downly-Client': 'Downly-Extension/1.0'
             },
             body: JSON.stringify({
               url: targetUrl,
@@ -540,7 +540,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       try {
         await pingDesktopBridge();
         if (!bridgeOnline) {
-          sendResponse({ ok: false, error: 'NovaDM Desktop App is not running' });
+          sendResponse({ ok: false, error: 'Downly Desktop App is not running' });
           return;
         }
         await sendDownloadToDesktop({
@@ -556,7 +556,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           isSubtitle: Boolean(msg.isSubtitle),
           subLang: msg.subLang || 'en',
           qualityLabel: msg.qualityLabel || '',
-          requireConfirm: msg.requireConfirm !== false,
+          requireConfirm: typeof msg.requireConfirm === 'boolean' ? msg.requireConfirm : undefined,
           startImmediately: Boolean(msg.startImmediately),
           forceDialog: false
         });

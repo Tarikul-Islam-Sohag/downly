@@ -276,7 +276,7 @@ class DownloadEngine extends EventEmitter {
   constructor({ dataDir, defaultDownloadDir }) {
     super();
     this.dataDir = dataDir;
-    this.defaultDownloadDir = defaultDownloadDir || path.join(os.homedir(), 'Downloads', 'NovaDM');
+    this.defaultDownloadDir = defaultDownloadDir || path.join(os.homedir(), 'Downloads', 'Downly');
     this.binDir = path.join(this.dataDir, 'bin');
     this.settingsFile = path.join(this.dataDir, 'settings.json');
     this.downloadsFile = path.join(this.dataDir, 'downloads.json');
@@ -715,7 +715,7 @@ class DownloadEngine extends EventEmitter {
   /**
    * Add a new download task and optionally start immediately or put in queue.
    */
-  async addDownload(payload) {
+  async addDownload(payload, options = {}) {
     const rawUrl = (payload.url || '').trim();
     if (!rawUrl) throw new Error('Download URL cannot be empty');
 
@@ -814,7 +814,7 @@ class DownloadEngine extends EventEmitter {
 
     this.items.set(id, record);
     this.scheduleSave();
-    this.emit('download-added', record);
+    this.emit('download-added', record, { skipPopup: Boolean(options.skipPopup) });
 
     if (startImmediately) {
       // Mark queued internally so _pumpQueue starts it immediately on next tick without blocking IPC return
@@ -1123,17 +1123,18 @@ class DownloadEngine extends EventEmitter {
     let maxRemaining = 512 * 1024; // Only split if donor has > 512 KB left
     for (const s of item.segments) {
       if (s === idleSeg || s.status !== 'active' || s.end < 0) continue;
-      const rem = s.end - s.current;
+      const safeCurrent = Math.max(s.current, s.reservedEnd || s.current);
+      const rem = s.end - safeCurrent;
       if (rem > maxRemaining) {
         maxRemaining = rem;
-        bestDonor = s;
+        bestDonor = { seg: s, safeCurrent };
       }
     }
     if (!bestDonor) return null;
 
-    const mid = bestDonor.current + Math.floor((bestDonor.end - bestDonor.current) / 2);
-    const stolenEnd = bestDonor.end;
-    bestDonor.end = mid;
+    const mid = bestDonor.safeCurrent + Math.floor((bestDonor.seg.end - bestDonor.safeCurrent) / 2);
+    const stolenEnd = bestDonor.seg.end;
+    bestDonor.seg.end = mid;
 
     const stolenSeg = {
       index: item.segments.length,
@@ -1163,10 +1164,11 @@ class DownloadEngine extends EventEmitter {
 
       let retries = 0;
       const maxRetries = 10;
+      let outcome = null;
 
       while (!controller.aborted && retries <= maxRetries) {
         try {
-          await this._transferSegmentOnce(item, seg, controller, useRange);
+          outcome = await this._transferSegmentOnce(item, seg, controller, useRange);
           if (controller.aborted) return;
           break; // Completed this range; loop outer while to check for work-stealing!
         } catch (err) {
@@ -1186,7 +1188,13 @@ class DownloadEngine extends EventEmitter {
         }
       }
 
-      if (!useRange) {
+      if (outcome && (outcome.abortSegment || outcome.downgradedToSingle)) {
+        seg.status = 'completed';
+        seg.speed = 0;
+        return;
+      }
+
+      if (!useRange || !item.acceptRanges) {
         seg.status = 'completed';
         seg.speed = 0;
         return;
@@ -1241,8 +1249,14 @@ class DownloadEngine extends EventEmitter {
         if (writeLen > maxAllowed) writeLen = maxAllowed;
       }
 
-      await controller.fileHandle.write(combined, 0, writeLen, seg.current);
-      seg.current += writeLen;
+      const writeOffset = seg.current;
+      seg.reservedEnd = writeOffset + writeLen;
+      try {
+        await controller.fileHandle.write(combined, 0, writeLen, writeOffset);
+      } finally {
+        seg.reservedEnd = 0;
+      }
+      seg.current = writeOffset + writeLen;
       segBytesSinceTick += writeLen;
 
       const now = Date.now();
@@ -1276,10 +1290,11 @@ class DownloadEngine extends EventEmitter {
         throw new Error(`HTTP ${code} (${res.statusMessage || 'Request failed'})`);
       }
 
+      let downgradedToSingle = false;
       // Guard: if we requested Range for segment > 0, server MUST return 206
       if (useRange && code === 200 && seg.index > 0) {
         res.destroy();
-        return;
+        return { abortSegment: true };
       }
       if (useRange && code === 200 && seg.index === 0) {
         const totalLen = Number(res.headers['content-length']) || 0;
@@ -1290,6 +1305,7 @@ class DownloadEngine extends EventEmitter {
         seg.end = totalLen > 0 ? totalLen - 1 : -1;
         item.segments = [seg];
         useRange = false;
+        downgradedToSingle = true;
       }
 
       for await (const chunk of res) {
@@ -1327,6 +1343,7 @@ class DownloadEngine extends EventEmitter {
       if (useRange && seg.end >= 0 && seg.current <= seg.end) {
         throw new Error('Premature stream EOF before byte range completed');
       }
+      return downgradedToSingle ? { downgradedToSingle: true } : null;
     } catch (err) {
       await flushBuffer(controller.paused).catch(() => {});
       if (controller.aborted) return;
@@ -1504,13 +1521,24 @@ class DownloadEngine extends EventEmitter {
           ctrl.ytdlpProc.kill();
         } catch (_) {}
       }
+      if (ctrl.responses) {
+        for (const res of ctrl.responses) {
+          try {
+            res.destroy();
+          } catch (_) {}
+        }
+      }
       for (const req of ctrl.requests) {
         try {
           req.destroy();
         } catch (_) {}
       }
+      if (ctrl.donePromise) {
+        await ctrl.donePromise;
+      }
       if (ctrl.fileHandle) {
         await ctrl.fileHandle.close().catch(() => {});
+        ctrl.fileHandle = null;
       }
       this.activeControllers.delete(id);
     }
@@ -2003,7 +2031,7 @@ class DownloadEngine extends EventEmitter {
         '--concurrent-fragments',
         String(Math.min(16, Math.max(8, Number(item.connections) || 16))),
         '--print',
-        'after_move:NOVADM_FINAL:%(filepath)s'
+        'after_move:DOWNLY_FINAL:%(filepath)s'
       ];
 
       if (nodePath) {
@@ -2087,8 +2115,8 @@ class DownloadEngine extends EventEmitter {
         proc.stdout.on('data', (buf) => {
           const lines = buf.toString().split(/\r?\n/);
           for (const line of lines) {
-            if (line.startsWith('NOVADM_FINAL:')) {
-              const p = line.slice('NOVADM_FINAL:'.length).trim();
+            if (line.startsWith('DOWNLY_FINAL:')) {
+              const p = line.slice('DOWNLY_FINAL:'.length).trim();
               if (p) actualFinalPath = p;
               continue;
             }
@@ -2126,7 +2154,18 @@ class DownloadEngine extends EventEmitter {
                 : 1;
               item.speed = Math.round(sv * sm);
             }
-            if (pctMatch || speedMatch) {
+            const etaMatch = line.match(/ETA\s+(\d+):(\d+)(?::(\d+))?/i);
+            if (etaMatch) {
+              if (etaMatch[3] !== undefined) {
+                item.eta =
+                  parseInt(etaMatch[1], 10) * 3600 +
+                  parseInt(etaMatch[2], 10) * 60 +
+                  parseInt(etaMatch[3], 10);
+              } else {
+                item.eta = parseInt(etaMatch[1], 10) * 60 + parseInt(etaMatch[2], 10);
+              }
+            }
+            if (pctMatch || speedMatch || etaMatch) {
               this.emit('download-updated', item);
             }
           }
@@ -2144,10 +2183,13 @@ class DownloadEngine extends EventEmitter {
 
       this.activeControllers.delete(item.id);
       if (controller.aborted) {
-        item.status = 'paused';
-        item.speed = 0;
-        this.emit('download-updated', item);
-        this.scheduleSave();
+        if (controller.paused) {
+          item.status = 'paused';
+          item.speed = 0;
+          item.eta = null;
+          this.emit('download-updated', item);
+          this.scheduleSave();
+        }
         controller.resolveDone();
         return;
       }
@@ -2176,8 +2218,14 @@ class DownloadEngine extends EventEmitter {
       this._pumpQueue();
     } catch (err) {
       this.activeControllers.delete(item.id);
+      if (controller.aborted && !controller.paused) {
+        controller.resolveDone();
+        this._pumpQueue();
+        return;
+      }
       item.status = controller.aborted ? 'paused' : 'error';
       item.speed = 0;
+      item.eta = null;
       if (!controller.aborted) {
         item.error = err.message;
         this._appendLog(item, `Video error: ${err.message}`);

@@ -17,8 +17,8 @@ class ExtensionBridgeServer extends EventEmitter {
   }
 
   isExtensionConnected() {
-    // Heartbeat fires every 10s from extension; consider connected if seen within last 30s
-    return Date.now() - this.lastExtensionSeenAt < 35000;
+    // Extension heartbeat alarm runs every 15-30s; consider connected if seen within last 65s
+    return Date.now() - this.lastExtensionSeenAt < 65000;
   }
 
   getStatus() {
@@ -37,7 +37,9 @@ class ExtensionBridgeServer extends EventEmitter {
     return new Promise((resolve) => {
       this.server = http.createServer((req, res) => this._handleRequest(req, res));
       this.server.on('error', (err) => {
-        this.emit('error', err);
+        if (this.listenerCount('error') > 0) {
+          this.emit('error', err);
+        }
         resolve(false);
       });
       this.server.listen(BRIDGE_PORT, BRIDGE_HOST, () => {
@@ -56,7 +58,7 @@ class ExtensionBridgeServer extends EventEmitter {
   _setCors(res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-NovaDM-Client');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Downly-Client, X-NovaDM-Client');
   }
 
   _sendJson(res, statusCode, body) {
@@ -96,20 +98,20 @@ class ExtensionBridgeServer extends EventEmitter {
       return res.end();
     }
 
-    const urlObj = new URL(req.url || '/', `http://${BRIDGE_HOST}:${BRIDGE_PORT}`);
-    const pathname = urlObj.pathname;
-
-    const clientHeader = req.headers['x-novadm-client'] || req.headers['user-agent'] || '';
-    if (clientHeader) {
-      const wasConnected = this.isExtensionConnected();
-      this.lastExtensionSeenAt = Date.now();
-      this.lastExtensionAgent = String(clientHeader).slice(0, 120);
-      if (!wasConnected) {
-        this.emit('extension-status', this.getStatus());
-      }
-    }
-
     try {
+      const urlObj = new URL(req.url || '/', `http://${BRIDGE_HOST}:${BRIDGE_PORT}`);
+      const pathname = urlObj.pathname;
+
+      const clientHeader =
+        req.headers['x-downly-client'] || req.headers['x-novadm-client'] || req.headers['user-agent'] || '';
+      if (clientHeader) {
+        const wasConnected = this.isExtensionConnected();
+        this.lastExtensionSeenAt = Date.now();
+        this.lastExtensionAgent = String(clientHeader).slice(0, 120);
+        if (!wasConnected) {
+          this.emit('extension-status', this.getStatus());
+        }
+      }
       if (req.method === 'GET' && pathname === '/ping') {
         return this._sendJson(res, 200, {
           ok: true,
@@ -147,7 +149,7 @@ class ExtensionBridgeServer extends EventEmitter {
           mergeContainer: body.mergeContainer || 'mp4',
           isSubtitle: Boolean(body.isSubtitle),
           subLang: body.subLang || 'en',
-          requireConfirm: body.requireConfirm !== false,
+          requireConfirm: typeof body.requireConfirm === 'boolean' ? body.requireConfirm : undefined,
           startImmediately: Boolean(body.startImmediately),
           forceDialog: Boolean(body.forceDialog)
         });

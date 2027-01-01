@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Downly — High-Performance Multi-Connection Download Manager with Floating Progress Popups & Browser Integration",
   "author": "Tarikul",
-  "license": "GPL-3.0",
+  "license": "MIT",
   "main": "src/main/main.cjs",
   "private": true,
   "scripts": {

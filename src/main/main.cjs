@@ -207,7 +207,10 @@ function spawnDownloadPopup(record) {
 
   popup.on('closed', () => {
     for (const [k, w] of popupWindows.entries()) {
-      if (w === popup) popupWindows.delete(k);
+      if (w === popup) {
+        popupWindows.delete(k);
+        popupLastEmit.delete(k);
+      }
     }
   });
 
@@ -410,9 +413,9 @@ async function copyDirRecursive(src, dest) {
 }
 
 function wireEngineAndBridgeEvents() {
-  engine.on('download-added', (item) => {
+  engine.on('download-added', (item, meta = {}) => {
     sendToRenderer('engine:download-added', item);
-    if (item.status !== 'scheduled') {
+    if (item.status !== 'scheduled' && !meta.skipPopup) {
       spawnDownloadPopup(item);
     }
   });
@@ -436,6 +439,7 @@ function wireEngineAndBridgeEvents() {
 
   engine.on('download-removed', (id) => {
     sendToRenderer('engine:download-removed', id);
+    popupLastEmit.delete(id);
     const popup = popupWindows.get(id);
     if (popup && !popup.isDestroyed()) {
       popup.close();
@@ -473,13 +477,20 @@ function wireEngineAndBridgeEvents() {
     }
   });
 
+  bridge.on('error', (err) => {
+    console.warn('[Downly Bridge] Server error:', err && err.message ? err.message : err);
+  });
   bridge.on('extension-status', (st) => sendToRenderer('bridge:status', st));
   bridge.on('media-detected', (list) => sendToRenderer('bridge:media-detected', list));
 
   // CRITICAL: When catching a download from the browser, show IDM-style Confirm popup centered & ALWAYS ON TOP.
   // Do NOT bring the main dashboard window to foreground!
   bridge.on('catch-download', async (payload) => {
-    if (payload.requireConfirm !== false || engine.settings.showCatchDialog) {
+    const shouldConfirm =
+      Boolean(payload.forceDialog) ||
+      payload.requireConfirm === true ||
+      (payload.requireConfirm !== false && !payload.startImmediately && engine.settings.showCatchDialog);
+    if (shouldConfirm) {
       spawnConfirmPopup(payload);
     } else {
       await engine.addDownload({
@@ -540,35 +551,36 @@ function registerIpcHandlers() {
     const { payload, win } = entry;
     pendingConfirms.delete(token);
 
-    const record = await engine.addDownload({
-      url: payload.url,
-      filename: (overrides && overrides.filename) || payload.filename,
-      saveDir: (overrides && overrides.saveDir) || payload.saveDir,
-      totalBytes: payload.totalBytes,
-      headers: payload.headers,
-      category: payload.category,
-      isVideoSite: payload.isVideoSite,
-      videoFormat: payload.videoFormat || 'best',
-      videoFormatSpec: payload.videoFormatSpec || '',
-      mergeContainer: payload.mergeContainer || 'mp4',
-      isSubtitle: Boolean(payload.isSubtitle),
-      subLang: payload.subLang || 'en',
-      startNow: true
-    });
+    const record = await engine.addDownload(
+      {
+        url: payload.url,
+        filename: (overrides && overrides.filename) || payload.filename,
+        saveDir: (overrides && overrides.saveDir) || payload.saveDir,
+        totalBytes: payload.totalBytes,
+        headers: payload.headers,
+        category: payload.category,
+        isVideoSite: payload.isVideoSite,
+        videoFormat: payload.videoFormat || 'best',
+        videoFormatSpec: payload.videoFormatSpec || '',
+        mergeContainer: payload.mergeContainer || 'mp4',
+        isSubtitle: Boolean(payload.isSubtitle),
+        subLang: payload.subLang || 'en',
+        startNow: true
+      },
+      { skipPopup: true }
+    );
 
     // Re-bind this exact popup window to the new downloadId so it morphs cleanly without opening a 2nd window
     const senderWin = win && !win.isDestroyed() ? win : BrowserWindow.fromWebContents(event.sender);
     if (senderWin && !senderWin.isDestroyed()) {
-      // Close any duplicate popup spawned by download-added event
-      const dup = popupWindows.get(record.id);
-      if (dup && dup !== senderWin && !dup.isDestroyed()) {
-        dup.destroy();
-      }
       popupWindows.set(record.id, senderWin);
       senderWin.setTitle(`Downly — ${record.filename}`);
       senderWin.on('closed', () => {
         for (const [k, w] of popupWindows.entries()) {
-          if (w === senderWin) popupWindows.delete(k);
+          if (w === senderWin) {
+            popupWindows.delete(k);
+            popupLastEmit.delete(k);
+          }
         }
       });
     }

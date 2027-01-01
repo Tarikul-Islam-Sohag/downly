@@ -35,6 +35,15 @@
     return `${(b / Math.pow(1024, i)).toFixed(1)} ${units[i]}`;
   }
 
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function truncateTitle(str, maxLen = 40) {
     const clean = String(str || 'Video').replace(/\s+/g, ' ').trim();
     return clean.length > maxLen ? clean.slice(0, maxLen) + '...' : clean;
@@ -214,7 +223,7 @@
       fallbackRow.className = 'novadm-format-row';
       fallbackRow.innerHTML = `
         <span class="novadm-row-num">1.</span>
-        <span class="novadm-row-title">${truncateTitle(title)}</span>
+        <span class="novadm-row-title">${escapeHtml(truncateTitle(title))}</span>
         <span class="novadm-row-qual">MP4 file, Best Quality</span>
       `;
       fallbackRow.addEventListener('click', (e) => {
@@ -243,9 +252,9 @@
       const sizeTxt = fmt.filesize > 0 ? formatBytes(fmt.filesize) : '';
       row.innerHTML = `
         <span class="novadm-row-num">${idx + 1}.</span>
-        <span class="novadm-row-title">${truncateTitle(title, 36)}</span>
-        <span class="novadm-row-qual">${fmt.qualityText || fmt.label}</span>
-        ${sizeTxt ? `<span class="novadm-row-size">${sizeTxt}</span>` : ''}
+        <span class="novadm-row-title">${escapeHtml(truncateTitle(title, 36))}</span>
+        <span class="novadm-row-qual">${escapeHtml(fmt.qualityText || fmt.label)}</span>
+        ${sizeTxt ? `<span class="novadm-row-size">${escapeHtml(sizeTxt)}</span>` : ''}
       `;
 
       row.addEventListener('click', (e) => {

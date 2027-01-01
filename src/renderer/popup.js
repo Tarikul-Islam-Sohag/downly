@@ -231,7 +231,7 @@
     btnPR.textContent = item.status === 'downloading' ? 'Pause' : 'Resume';
 
     const btnFolder = document.getElementById('btnOpenFolderActive');
-    btnFolder.disabled = item.status !== 'completed';
+    btnFolder.disabled = !item.savePath;
   }
 
   // Record 30s sparkline once per second
@@ -294,6 +294,10 @@
     syncWindowHeight();
   });
 
+  document.getElementById('btnOpenFolderActive').addEventListener('click', () => {
+    if (currentItem && currentItem.savePath) api.showInFolder(currentItem.savePath);
+  });
+
   document.getElementById('btnDoneOpenFile').addEventListener('click', () => {
     if (currentItem) api.openFile(currentItem.savePath);
   });
@@ -354,17 +358,23 @@
     btn.textContent = 'Starting...';
     const token = confirmToken;
     confirmToken = '';
-    const record = await api.confirmStart(token, {
-      filename: document.getElementById('confirmFileName').value.trim(),
-      saveDir: document.getElementById('confirmSaveDir').value.trim()
-    });
-    if (record && record.id) {
-      downloadId = record.id;
-      document.getElementById('confirmView').classList.add('hidden');
-      renderItem(record);
-      syncWindowHeight();
-    } else {
-      api.close();
+    try {
+      const record = await api.confirmStart(token, {
+        filename: document.getElementById('confirmFileName').value.trim(),
+        saveDir: document.getElementById('confirmSaveDir').value.trim()
+      });
+      if (record && record.id) {
+        downloadId = record.id;
+        document.getElementById('confirmView').classList.add('hidden');
+        renderItem(record);
+        syncWindowHeight();
+      } else {
+        api.close();
+      }
+    } catch (_) {
+      confirmToken = token;
+      btn.disabled = false;
+      btn.textContent = 'Start Download';
     }
   });
 
@@ -386,6 +396,14 @@
       clearInterval(autoCloseTimer);
       autoCloseTimer = null;
     }
+    if (cancelTimer) {
+      clearTimeout(cancelTimer);
+      cancelTimer = null;
+    }
+    cancelArmed = false;
+    const cancelBtn = document.getElementById('btnCancel');
+    cancelBtn.textContent = 'Cancel';
+    cancelBtn.classList.remove('confirm-danger');
     speedHistory.fill(0);
     peakSpeed = 0;
     renderItem(download);
